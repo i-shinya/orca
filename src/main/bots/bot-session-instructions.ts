@@ -2,6 +2,7 @@
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import { botRulesBlock, botSessionPreamble } from './bot-preamble'
+import { botPreambleConnectors } from './bot-preamble-connectors'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import type { BotTurnContext } from './bot-turn-context'
 
@@ -33,7 +34,19 @@ type BotSessionLaunch = Pick<
 /** A bot session's preamble, read from the folder it runs in, recorded as what its agent has. */
 export async function botSessionInstructions(
   context: Pick<BotTurnContext, 'launched' | 'linkedSkillsLaunched'>,
-  bots: readonly (Pick<Bot, 'id' | 'name' | 'agent' | 'folderWorkspaceId'> &
+  bots: readonly (Pick<
+    Bot,
+    | 'id'
+    | 'name'
+    | 'agent'
+    | 'folderWorkspaceId'
+    | 'slack'
+    | 'slackApps'
+    | 'linear'
+    | 'linearWorkspaces'
+    | 'github'
+    | 'google'
+  > &
     Partial<Pick<Bot, 'skillProjects'>>)[],
   record: BotSessionLaunch,
   launchDirectory: string,
@@ -61,7 +74,7 @@ export async function botSessionInstructions(
         files,
         startsFresh(record),
         {
-          block: botRulesBlock(agent),
+          block: botRulesBlock(agent, botPreambleConnectors(bot)),
           name: bot.name,
           delivered: rulesDelivered(record),
           recorded: record.instructionsKey ?? null,
