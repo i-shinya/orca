@@ -15,17 +15,12 @@ const only = (key: keyof BotPreambleConnectors): BotPreambleConnectors => ({
 
 const GITHUB_TOOLS = 'gh issue view'
 const LINEAR_TOOLS = 'linear issue <ID>'
-const SLACK_TOOLS = 'slack find <#channel'
+const SLACK_TOOLS = 'Slack somewhere other than where you were woken'
 const SLACK_CARD_TOOLS = 'slack-cards'
 const SLACK_LEAVE_TOOLS = '--leave-thread'
 const GOOGLE_TOOLS = 'google-setup'
-const PR_RULES = [
-  'Whoever opens a pull request owns it',
-  'automations watch-pr',
-  "That wait's prompt",
-  'stop watching a pull request',
-  'To wait on one GitHub Actions run'
-]
+// Fork patch 2: the PR procedure lives in the bots reference; the Rules carry its trigger lines.
+const PR_RULES = ['Whoever opens a pull request owns it', "'Pull requests' section"]
 
 describe('botPreambleConnectors', () => {
   it('reads the record alone: link arrays, the github link and the google flag', () => {
