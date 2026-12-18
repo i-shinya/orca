@@ -1,3 +1,5 @@
+> **Personal fork:** This repository is a personal fork of [stablyai/orca](https://github.com/stablyai/orca), maintained for self-use. It carries a small set of personal patches on top of upstream releases — see [FORK.md](./FORK.md) for the purpose, the patch list, and how upstream releases are synced. Issues are disabled and public pull requests are **not accepted** in this repository; please report bugs and feature requests to the [upstream repository](https://github.com/stablyai/orca) instead.
+
 <h1 align="center">
   <a href="https://orca.dev"><img src="resources/build/icon.png" alt="Orca" width="64" valign="middle" /></a> Orca
 </h1>
