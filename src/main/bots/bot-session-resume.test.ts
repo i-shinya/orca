@@ -54,7 +54,17 @@ function bot(
   const launch = async (chain: unknown[]) => {
     await botSessionInstructions(
       context,
-      [{ id: 'b1', name: 'Scout', agent: 'claude', folderWorkspaceId: 'home' }],
+      [
+        {
+          id: 'b1',
+          name: 'Scout',
+          agent: 'claude',
+          folderWorkspaceId: 'home',
+          slack: null,
+          linear: null,
+          github: null
+        }
+      ],
       {
         sessionId: 's1',
         provider: 'claude',
