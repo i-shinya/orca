@@ -1,4 +1,5 @@
 import type { Bot } from '../../shared/bot-types'
+import { readTextOrFileFlag } from '../arguments/command-body-input'
 import {
   BOT_ROSTER_COMMANDS,
   type BotRosterClient,
@@ -91,14 +92,26 @@ export async function findBot(
 }
 
 export const BOT_HANDLERS: Record<string, CommandHandler> = {
-  'bot new-chat': async ({ flags, client, json }) => {
+  'bot new-chat': async ({ flags, client, json, cwd }) => {
     const selector = getPresentStringFlag(flags, 'bot')
     const botId = selector ? (await findBot(client, selector)).id : undefined
+    const prompt = await readTextOrFileFlag(flags, cwd, 'prompt', false)
+    if (prompt !== undefined && !prompt.trim()) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'The first message is empty. Pass some text, or neither flag.'
+      )
+    }
     const result = await callBots<{ sessionId: string | null }>(client, 'bots.chat.reset', {
       ...callerChat(),
-      ...(botId ? { botId } : {})
+      ...(botId ? { botId } : {}),
+      ...(prompt !== undefined ? { prompt } : {})
     })
-    printResult(result, json, () => 'Started a new Home Chat. The old one stays in history.')
+    printResult(result, json, () =>
+      prompt !== undefined
+        ? 'Started a new Home Chat with that first message. The old one stays in history.'
+        : 'Started a new Home Chat. The old one stays in history.'
+    )
   },
   'bot memory forget': async ({ flags, client, json }) => {
     const fact = getOptionalStringFlag(flags, 'fact')
