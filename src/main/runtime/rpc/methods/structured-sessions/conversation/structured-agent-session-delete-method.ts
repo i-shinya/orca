@@ -1,18 +1,34 @@
 import { defineLayoutWriteMethod } from '../../../layout-write-method'
-import { OptionsParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
+import { DeleteParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-delete-params'
 import { deleteOrcaChat } from '../../../../../native-chat/chat-deletion/orca-chat-delete'
-import { ownerOnly } from '../../bots-caller-gates'
+import { getStructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { ownerOnlyOrAnyBotHome, type AnyBotHomeClaim } from '../../bots-caller-gates'
 import { requireStructuredCapability } from '../creation/structured-agent-session-gate'
+
+function deleteClaim(params: { sessionId: string; callerSessionId?: string }): AnyBotHomeClaim {
+  const host = getStructuredAgentSessionHost()
+  return {
+    callerSessionId: params.callerSessionId,
+    // No host to read means the state is unknown; fail closed and let the gate refuse.
+    targetExists: host ? host.deps.store.getRecord(params.sessionId) !== undefined : true
+  }
+}
 
 export const STRUCTURED_AGENT_SESSION_DELETE_METHOD = defineLayoutWriteMethod({
   // Deletes the chat for good on this host: its records, journal and tabs; the agent's transcript stays.
   name: 'agentSession.delete',
   permission: 'workspace',
   share: 'not-shared',
-  params: OptionsParams,
+  params: DeleteParams,
   handler: async (params, ctx) => {
     requireStructuredCapability(ctx)
-    ownerOnly(ctx, 'Only the owner deletes chats, in Orca.')
+    await ctx.runtime.ensureStructuredAgentSessionHost()
+    ownerOnlyOrAnyBotHome(
+      ctx,
+      params.sessionId,
+      deleteClaim(params),
+      'Only the owner deletes chats, in Orca.'
+    )
     return deleteOrcaChat(ctx.runtime, params.sessionId)
   }
 })
