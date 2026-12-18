@@ -336,6 +336,21 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
   } else if (launch === null || (rest.agent !== undefined && rest.agent !== bot.agent)) {
     delete next.launch
   }
+  if (rest.agent !== undefined && rest.agent !== bot.agent && next.tidyUp) {
+    // A tidy-up launch with no agent of its own belonged to the bot's old agent, as the bot's
+    // launch did; one with its own agent is tidy-up's to keep. Only a launch this update did
+    // not itself name is the old agent's: naming one, or an agent, is patchTidyUp's call.
+    const tidy = botTidyUp(next)
+    if (
+      tidy.agent === undefined &&
+      tidy.launch !== undefined &&
+      tidyUp?.launch === undefined &&
+      typeof tidyUp?.agent !== 'string'
+    ) {
+      const { launch: _dropped, ...kept } = tidy
+      next.tidyUp = kept
+    }
+  }
   return rest.agent !== undefined && rest.agent !== bot.agent
     ? withUnrecordedBotHomeAgents(next, bot.agent)
     : next
