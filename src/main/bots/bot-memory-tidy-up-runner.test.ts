@@ -131,6 +131,26 @@ it('runs a night of due tidy-ups a few at a time, and every one ends (#52673)', 
   }
 })
 
+it('starts a tidy-up on its own agent and launch when the setting names them', async () => {
+  const { bots, ends, deps } = rig(2)
+  bots[0].launch = { model: 'gpt-a' }
+  bots[0].tidyUp = { on: true, agent: 'claude', launch: { model: 'claude-b' } }
+  const startedOn = new Map<string, Bot>()
+  const start = deps.sessions.startConversation
+  deps.sessions.startConversation = (bot, input) => (startedOn.set(bot.id, bot), start(bot, input))
+  const runner = new BotTidyUpRunner(deps)
+  await runner.tick()
+  await settle()
+  expect(startedOn.get('bot-0')).toMatchObject({ agent: 'claude', launch: { model: 'claude-b' } })
+  expect(startedOn.get('bot-1')).toMatchObject({ agent: 'codex' })
+  expect(startedOn.get('bot-1')?.launch).toBeUndefined()
+  for (const [sessionId, end] of ends) {
+    ends.delete(sessionId)
+    end({ outcome: 'failure', message: '' })
+  }
+  await settle()
+})
+
 it('moves a waiting run to the front when its bot is told to tidy now, with its new chats', async () => {
   const { states, ends, deps } = rig(5)
   let clock = NIGHT
