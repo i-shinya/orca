@@ -107,10 +107,11 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     hidden: true,
     summary:
       'Start a new Home Chat: the bot forgets this conversation but keeps its soul and memory',
-    usage: 'orca bot new-chat [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
+    usage: 'orca bot new-chat [--bot <name>] [--prompt <text> | --prompt-file <path>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'prompt', 'prompt-file'],
     notes: [
-      'The old chat stays in history. Run from a bot’s Home Chat it starts that bot’s, once its owner asks.'
+      'The old chat stays in history. Run from a bot’s Home Chat it starts that bot’s, once its owner asks.',
+      'With --prompt (or --prompt-file for a long one), that text is the new chat’s first message: its turn starts as the chat is created, instead of waiting for something to wake it.'
     ]
   },
   {
