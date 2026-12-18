@@ -2231,7 +2231,12 @@
         "focusDescription": "Optional. Leave empty to look for anything waiting on you.",
         "lastLooked": "Last looked",
         "whileRunning": "Orca must be running on this computer.",
-        "looking": "Looking…"
+        "looking": "Looking…",
+        "runsOn": "Runs on",
+        "runsOnOwn": "Its own agent and model, set apart from the bot’s: later changes to the bot’s don’t apply here.",
+        "runsOnBot": "The bot’s agent and model, as its chats run.",
+        "runsOnBotChoice": "The bot’s agent",
+        "runsOnOwnChoice": "Its own agent"
       },
       "tools": {
         "add": "Add a tool",
