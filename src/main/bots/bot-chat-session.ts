@@ -2,7 +2,7 @@
 // Home Chat: the owner's, shared with its direct messages, and one per teammate it is shared with.
 import { opensHostTab } from '../../shared/bots/bot-acts-for'
 import { actsForTabPerson } from './team-share/teammate-rules'
-import type { BotSessionStart } from './bot-session-start'
+import { botHomeChatStart, type BotSessionStart } from './bot-session-start'
 import { randomUUID } from 'node:crypto'
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
@@ -12,7 +12,7 @@ import type { Bot } from '../../shared/bot-types'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { botHomeRootOf, type BotHomeHost } from './bot-home-chat-name'
 import { botHomeOfChat } from './bot-conversation-acts-for'
-import { botHome, botHomeActsFor, botHomeKey, type BotHomeOf } from '../../shared/bots/bot-home-of'
+import { botHome, botHomeKey, type BotHomeOf } from '../../shared/bots/bot-home-of'
 import { botHomeLifecycle, type BotHomeHandover } from './bot-home-lifecycle'
 import type { ChatStatusLineHost } from './bot-chat-status-line'
 import { botStructuredHost, requireStructuredHost } from './bot-structured-host'
@@ -61,9 +61,9 @@ export type BotChatDependencies = BotHomeHandover & {
   bots: Pick<BotController, 'list' | 'setHome'>
   /** Installs the native-chat host on first use. */
   host: () => Promise<BotChatHost>
-  /** Creates `sessionId` at rest, with its tab, in the agent's home, acting for the Home's person; its
-   *  first message starts it. */
-  createChat: (bot: Bot, sessionId: string, of: BotHomeOf) => Promise<void>
+  /** Creates `sessionId` at rest, with its tab, in the agent's home, acting for the Home's person.
+   *  With `firstMessage`, that message is its first turn, started as it is created. */
+  createChat: (bot: Bot, sessionId: string, of: BotHomeOf, firstMessage?: string) => Promise<void>
   /** Shows the owner's Home tab again if it was closed. */
   showTab: (bot: Bot, sessionId: string) => Promise<void>
   /** Whether the chat's tab is the one the agent's home has active. */
@@ -143,12 +143,13 @@ export function botChatSessions(deps: BotChatDependencies) {
 
   /** Starts a new Home for that person; the old conversation stops and leaves the tab bar but stays
    *  in history. Holds the retired Home's session key too, so a send into it can't race the close.
-   *  `requestedBy`: the chat whose agent asked, when one did. */
-  const reset = (botId: string, of: BotHomeOf, requestedBy?: string): Promise<string> =>
+   *  `requestedBy`: the chat whose agent asked, when one did. `firstMessage`, when given, starts the
+   *  new Home's turn as it is created; without it the new Home waits at rest, as before. */
+  const reset = (botId: string, of: BotHomeOf, requestedBy?: string, firstMessage?: string) =>
     underLock(homeLockKey(botId, of), botId, async (host, bot) => {
       const retiring = botHome(bot, of)
       const key = sessionLockKey(botId, retiring ? botHomeRootOf(host)(retiring) : '')
-      const replaceHome = () => replace(host, bot, of, requestedBy)
+      const replaceHome = () => replace(host, bot, of, requestedBy, firstMessage)
       return shown(host, bot, of, await runKeyedSerializedOperation(queues, key, replaceHome))
     })
 
@@ -328,11 +329,8 @@ export function runtimeBotChats(runtime: OrcaRuntimeService) {
     bots: runtime.bots,
     host: () => requireStructuredHost(runtime),
     moveRunChat: (run, from, to) => runtime.moveAutomationRunChat(run, from, to),
-    createChat: async (bot, sessionId, of) => {
-      await startBotSession(runtime, bot, {
-        sessionId,
-        actsFor: { actsFor: botHomeActsFor(bot, of) }
-      })
+    createChat: async (bot, sessionId, of, firstMessage) => {
+      await startBotSession(runtime, bot, botHomeChatStart(bot, sessionId, of, firstMessage))
     },
     showTab: (bot, sessionId) => showBotSessionTab(runtime, bot, sessionId),
     isTabActive: (bot, sessionId) =>
