@@ -58,6 +58,10 @@ on:
         description: Disable all GitHub Actions cache restores and saves (for isolated PR-source signing runs)
         type: boolean
         default: false
+      skip_tests:
+        description: Build the template slots without running the node-server test suites (fork release builds)
+        type: boolean
+        default: false
   # Release and dev builds qualify every platform for the template they ship.
   workflow_call:
     inputs:
@@ -79,6 +83,10 @@ on:
         default: false
       disable_cache:
         description: Disable all GitHub Actions cache restores and saves (for isolated PR-source signing runs)
+        type: boolean
+        default: false
+      skip_tests:
+        description: Build the template slots without running the node-server test suites (fork release builds)
         type: boolean
         default: false
   # Requalify fresh builds daily; publish missing immutable Windows cache keys.
@@ -360,7 +368,8 @@ jobs:
         env:
           ORCA_REUSE_PREPARED_WINDOWS_SECURITY: ${{ runner.os == 'Windows' && steps.dependencies.outcome == 'success' }}
       - wait: bun-orcad
-      - run: pnpm test:node-server --artifact ${{ runner.os == 'Linux' && '--cross-runtime' || '' }}
+      - if: ${{ !inputs.skip_tests }}
+        run: pnpm test:node-server --artifact ${{ runner.os == 'Linux' && '--cross-runtime' || '' }}
         env:
           ORCA_BUN_ORCAD_SLOT: ${{ steps.bun-orcad.outputs.slot }}
           BUN_EXECUTABLE: ${{ steps.bun-orcad.outputs.executable }}
@@ -626,7 +635,8 @@ jobs:
           name: orcad-mobile-web-bundle
           path: out/mobile-web
       - run: pnpm build:orcad
-      - run: pnpm test:node-server --artifact
+      - if: ${{ !inputs.skip_tests }}
+        run: pnpm test:node-server --artifact
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: inputs.build_template && inputs.standalone_bun
         with:
@@ -778,6 +788,7 @@ jobs:
           name: orcad-mobile-web-bundle
           path: out/mobile-web
       - name: Verify native Alpine artifact and persistence
+        if: ${{ !inputs.skip_tests }}
         run: |
           docker exec -i orcad-alpine sh -s <<'NODE_SERVER_QUALIFICATION'
           set -eu
