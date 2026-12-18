@@ -4,7 +4,10 @@ import type { BotFailure } from './bot-failure-copy'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { containsSecretLike } from '../crash-reporting/crash-report-redaction'
-import type { BotAgent } from '../bot-types'
+import type { Bot, BotAgent } from '../bot-types'
+import { BOT_AGENTS } from './bot-agents'
+import { BotLaunchSchema, type BotLaunch } from './bot-launch'
+import { botWithRunOverride, runOverrideAgent } from './bot-run-override'
 import { startOfLocalDay } from '../automations/scheduling/automation-cron-occurrence'
 
 /** Only these agents have a place where Orca can hold a run to reads. */
@@ -49,7 +52,14 @@ export const BotLookAroundSchema = lazyZodSchema(() =>
     /** What to look for, in the owner's words; empty means anything waiting on them. */
     focus: z.string().max(LOOK_AROUND_FOCUS_MAX_LENGTH),
     /** When it was last turned on; a slot before it is never caught up. Absent: on all along. */
-    since: z.number().optional()
+    since: z.number().optional(),
+    /** The agent a look itself runs on, when not the bot's; a name this build doesn't know
+     *  reads as none, so one bad value never voids the whole setting.
+     *  A look still only runs on an agent `lookAroundSupported` names. */
+    agent: z.enum(BOT_AGENTS).optional().catch(undefined),
+    /** A look's own launch (its model and options) on its agent; absent, the launch follows the
+     *  agent, as tidy-up's does. */
+    launch: BotLaunchSchema.optional().catch(undefined)
   })
 )
 
@@ -67,6 +77,17 @@ export function botLookAround(bot: { lookAround?: BotLookAround }): BotLookAroun
   return bot.lookAround ?? LOOK_AROUND_DEFAULTS
 }
 
+/** The bot a look runs as: on Look around's own agent and launch when it names them. An agent
+ *  a look cannot run on is read as no override: the look runs as the bot itself. */
+export function botForLookAround(bot: Bot): Bot {
+  const setting = botLookAround(bot)
+  const agent = runOverrideAgent(setting.agent)
+  if (agent && !lookAroundSupported(agent)) {
+    return bot
+  }
+  return botWithRunOverride(bot, { agent, launch: setting.launch })
+}
+
 /** Which day a look was, on the viewer's wall clock, for "Looked yesterday 4:12 PM". */
 export function lookedDay(at: number, now: number): 'today' | 'yesterday' | 'earlier' {
   const day = startOfLocalDay(at)
@@ -74,21 +95,37 @@ export function lookedDay(at: number, now: number): 'today' | 'yesterday' | 'ear
   return day === today ? 'today' : day === startOfLocalDay(today - 1) ? 'yesterday' : 'earlier'
 }
 
+/** An edit to the run override: a field's null clears that field; with both cleared the look
+ *  is the bot's own again. */
+export type BotLookAroundPatch = Partial<Omit<BotLookAround, 'since' | 'agent' | 'launch'>> & {
+  agent?: BotAgent | null
+  launch?: BotLaunch | null
+}
+
 /** Only the fields an edit names change, so two quick edits never undo each other. Turning it on
- *  stamps when, so a slot from before is never caught up. */
+ *  stamps when, so a slot from before is never caught up. A new override agent without a launch
+ *  of its own drops the old agent's launch: a launch belongs to its agent. */
 export function patchLookAround(
   setting: BotLookAround,
-  patch: Partial<Omit<BotLookAround, 'since'>>,
+  patch: BotLookAroundPatch,
   now: number
 ): BotLookAround {
   const on = patch.on ?? setting.on
   const since = on && !setting.on ? now : setting.since
+  const agent = patch.agent === null ? undefined : (patch.agent ?? setting.agent)
+  const launch =
+    patch.launch === null
+      ? undefined
+      : (patch.launch ??
+        (patch.agent != null && patch.agent !== setting.agent ? undefined : setting.launch))
   return {
     on,
     every: patch.every ?? setting.every,
     weekdaysOnly: patch.weekdaysOnly ?? setting.weekdaysOnly,
     focus: patch.focus ?? setting.focus,
-    ...(since !== undefined ? { since } : {})
+    ...(since !== undefined ? { since } : {}),
+    ...(agent !== undefined ? { agent } : {}),
+    ...(launch !== undefined ? { launch } : {})
   }
 }
 
