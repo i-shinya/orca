@@ -148,7 +148,7 @@ describe('a Home Chat for each person', () => {
       bots = [next]
       shareNames.saved(before, next)
     }
-    const created: { sessionId: string; of: BotHomeOf }[] = []
+    const created: { sessionId: string; of: BotHomeOf; firstMessage?: string }[] = []
     const showTab = vi.fn(async () => {})
     // The chat whose tab is the bot's home's active one; closing it makes another tab active.
     let activeTab: string | null = null
@@ -193,11 +193,11 @@ describe('a Home Chat for each person', () => {
         }
       },
       host: async () => host,
-      createChat: async (_bot, sessionId, of) => {
+      createChat: async (_bot, sessionId, of, firstMessage) => {
         if (createFails) {
           throw new Error('agent_unavailable')
         }
-        created.push({ sessionId, of })
+        created.push({ sessionId, of, firstMessage })
         await attach(sessionId)
       },
       showTab,
@@ -273,6 +273,30 @@ describe('a Home Chat for each person', () => {
     expect(raw(next)?.conversationName).toBeUndefined()
     expect(rig!.store.getConversation(next)?.conversationName).toBe('Alice’s Home')
     expect(rig!.store.getConversation(ALICE_HOME)?.conversationName).not.toBe('Alice’s Home')
+  })
+
+  it('hands a reset’s first message to the new Home’s creation, and none without one', async () => {
+    const { chats, created } = await setup()
+    const started = await chats.reset('bot-1', 'owner', undefined, 'Pick up the handover note.')
+    expect(created).toContainEqual({
+      sessionId: started,
+      of: 'owner',
+      firstMessage: 'Pick up the handover note.'
+    })
+    const plain = await chats.reset('bot-1', 'owner')
+    expect(created).toContainEqual({ sessionId: plain, of: 'owner' })
+    const plainCreated = created.find((entry) => entry.sessionId === plain)
+    expect(plainCreated?.firstMessage).toBeUndefined()
+  })
+
+  it('keeps the old Home when creating the prompted new one fails', async () => {
+    const { chats, created, failCreates, bot } = await setup()
+    failCreates()
+    await expect(
+      chats.reset('bot-1', 'owner', undefined, 'Pick up the handover note.')
+    ).rejects.toThrow('agent_unavailable')
+    expect(bot().chatSessionId).toBe(HOST_TEST_SESSION)
+    expect(created).toEqual([])
   })
 
   // The record as stored, not as reads title it.
