@@ -66,18 +66,27 @@ export const BotChatsSeen = lazyZodSchema(() =>
 /** The bot's Chat: open it (created on first use), or reset it to a new conversation. */
 export const BotChat = lazyZodSchema(() => z.object({ botId: requiredString('Missing bot id') }))
 
-/** New Home Chat. `orca bot new-chat` from a bot's own chat names it by that chat instead. */
-export const BotChatReset = lazyZodSchema(() =>
+/** Which bot, and from which of its chats the call comes. */
+const BotChatCaller = lazyZodSchema(() =>
   z.object({
     botId: OptionalString,
     callerSessionId: OptionalString
   })
 )
 
+/** New Home Chat. `orca bot new-chat` from a bot's own chat names it by that chat instead.
+ *  `prompt`, when given, is the new Chat's first message: the server starts its turn with it as
+ *  the Chat is created, instead of leaving the Chat at rest for something else to wake. */
+export const BotChatReset = lazyZodSchema(() =>
+  BotChatCaller.extend({
+    prompt: OptionalString
+  })
+)
+
 /** A fact to take out of a bot's MEMORY.md, by its words; from a bot's own chat with no botId,
  *  that bot's. */
 export const BotMemoryForget = lazyZodSchema(() =>
-  BotChatReset.extend({
+  BotChatCaller.extend({
     fact: requiredString('Missing fact')
   })
 )
