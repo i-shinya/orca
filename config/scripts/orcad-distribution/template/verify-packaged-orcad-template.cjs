@@ -268,8 +268,27 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
+// Fork CI can package a main-line template missing starved-runner targets (see FORK.md);
+// ORCA_TEMPLATE_VERIFY_TARGETS then names the bundled subset for the packaging checks.
+function packagingTargets() {
+  const named = (process.env.ORCA_TEMPLATE_VERIFY_TARGETS ?? '')
+    .split(',')
+    .map((target) => target.trim())
+    .filter(Boolean)
+  if (named.length === 0) {
+    return ORCAD_TEMPLATE_TARGETS
+  }
+  const unknown = named.filter((target) => !ORCAD_TEMPLATE_TARGETS.includes(target))
+  if (unknown.length > 0) {
+    throw new Error(
+      `[verify-packaged-orcad-template] ORCA_TEMPLATE_VERIFY_TARGETS names unknown targets: ${unknown.join(',')}`
+    )
+  }
+  return [...new Set(named)]
+}
+
 /** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
-function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
+function verifyPackagedOrcadTemplate(resourcesDir, targets = packagingTargets()) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
   if (![TEMPLATE_SCHEMA_VERSION, 4, 5, 6].includes(manifest.schemaVersion)) {
