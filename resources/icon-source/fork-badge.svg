@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480">
+  <!-- Fork badge: amber disc, white ring, white dining-fork glyph (tilted 18 degrees). -->
+  <circle cx="240" cy="240" r="240" fill="#ffffff"/>
+  <circle cx="240" cy="240" r="223" fill="#f59e0b"/>
+  <g fill="#ffffff" transform="rotate(18 240 240)">
+    <rect x="182" y="118" width="27" height="128" rx="13"/>
+    <rect x="226.5" y="118" width="27" height="128" rx="13"/>
+    <rect x="271" y="118" width="27" height="128" rx="13"/>
+    <path d="M182 218 L298 218 L264 268 L254 356 Q240 372 226 356 L216 268 Z"/>
+  </g>
+</svg>
