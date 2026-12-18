@@ -68,13 +68,16 @@ export function botHomeLifecycle(
     BotHomeHandover
 ) {
   /** Retired first, so a failure restores the old tab and leaves the agent pointing at its old Home.
-   *  `requestedBy`: the chat whose agent asked, when one did. */
+   *  `requestedBy`: the chat whose agent asked, when one did. `firstMessage`, when given, is the new
+   *  Home's first turn, started as the Chat is created; queued messages carried over from the old
+   *  Home queue behind it. */
   const replace = async (
     host: BotChatHost,
     bot: Bot,
     of: BotHomeOf,
     requestedBy?: string,
-    place?: BotHomePlace
+    place?: BotHomePlace,
+    firstMessage?: string
   ): Promise<string> => {
     // A removed or declined teammate never gets a chat made for them.
     if (!botHomeOpenable(bot, of)) {
@@ -102,7 +105,7 @@ export function botHomeLifecycle(
     const sessionId = randomUUID()
     let saved: Bot
     try {
-      await deps.createChat(bot, sessionId, of)
+      await deps.createChat(bot, sessionId, of, firstMessage)
       // Saved before anything else can fail, so the agent never loses a Home it made.
       saved = await deps.bots.setHome(bot.id, of, {
         sessionId,
