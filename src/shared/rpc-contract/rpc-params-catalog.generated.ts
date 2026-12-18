@@ -1082,6 +1082,7 @@ import {
   SetOptionParams,
   SetTargetSelectionParams
 } from './structured-agent-session/structured-agent-session-core-params'
+import { DeleteParams } from './structured-agent-session/structured-agent-session-delete-params'
 import { ContinuationContextParams } from './structured-agent-session/structured-agent-session-identifiers'
 import {
   AgentSessionMcpAppCallToolParams,
@@ -1377,7 +1378,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.create': CreateParams,
   'agentSession.createSupport': CreateSupportParams,
   'agentSession.currentRequests': CurrentRequestsParams,
-  'agentSession.delete': OptionsParams,
+  'agentSession.delete': DeleteParams,
   'agentSession.earlierOperations': EarlierOperationsParams,
   'agentSession.ensure': AttachParams,
   'agentSession.find': FindParams,
