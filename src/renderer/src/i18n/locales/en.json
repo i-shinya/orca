@@ -2483,7 +2483,12 @@
         "repeat": "Repeat",
         "after": "after",
         "runAfter": "Run after",
-        "neverAnyTime": "Not yet. The first runs after new chats."
+        "neverAnyTime": "Not yet. The first runs after new chats.",
+        "runsOn": "Runs on",
+        "runsOnOwn": "Its own agent and model, set apart from the bot’s: later changes to the bot’s don’t apply here.",
+        "runsOnBot": "The bot’s agent and model, as its chats run.",
+        "runsOnBotChoice": "The bot’s agent",
+        "runsOnOwnChoice": "Its own agent"
       },
       "notifyCouldNotFinishOnHostDescription": "An automation run or worker fails. Only phones paired to {{host}} hear of it.",
       "group": {

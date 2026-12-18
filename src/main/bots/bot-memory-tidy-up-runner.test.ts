@@ -106,6 +106,26 @@ function rig(count: number) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+it('starts a tidy-up on its own agent and launch when the setting names them', async () => {
+  const { bots, ends, deps } = rig(2)
+  bots[0].launch = { model: 'gpt-a' }
+  bots[0].tidyUp = { on: true, agent: 'claude', launch: { model: 'claude-b' } }
+  const startedOn = new Map<string, Bot>()
+  const start = deps.sessions.startConversation
+  deps.sessions.startConversation = (bot, input) => (startedOn.set(bot.id, bot), start(bot, input))
+  const runner = new BotTidyUpRunner(deps)
+  await runner.tick()
+  await settle()
+  expect(startedOn.get('bot-0')).toMatchObject({ agent: 'claude', launch: { model: 'claude-b' } })
+  expect(startedOn.get('bot-1')).toMatchObject({ agent: 'codex' })
+  expect(startedOn.get('bot-1')?.launch).toBeUndefined()
+  for (const [sessionId, end] of ends) {
+    ends.delete(sessionId)
+    end({ outcome: 'failure', message: '' })
+  }
+  await settle()
+})
+
 it('ends runs whose reads hang past the limit before their slots go, and they never start late (#52673)', async () => {
   vi.useFakeTimers()
   try {

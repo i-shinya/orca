@@ -6,6 +6,10 @@ import type {
   AgentJournalItemBody,
   AgentJournalPlainStatusItem
 } from '../agent-session/journal/agent-session-journal-types'
+import type { BotAgent } from '../bot-types'
+import { BOT_AGENTS } from './bot-agents'
+import { BotLaunchSchema, type BotLaunch } from './bot-launch'
+import { runOverrideAgent } from './bot-run-override'
 
 export const TIDY_UP_EVERY_CHOICES = ['night', 'week'] as const
 export type TidyUpEvery = (typeof TIDY_UP_EVERY_CHOICES)[number]
@@ -73,7 +77,13 @@ export const BotTidyUpSchema = lazyZodSchema(() =>
     /** When it was last turned on; absent, it has been on since the bot was made. */
     since: z.number().optional(),
     /** When `at` was last changed; the slot already open then waits for the next one. */
-    atSince: z.number().optional()
+    atSince: z.number().optional(),
+    /** The agent tidy-up itself runs on, when not the bot's; a name this build doesn't know
+     *  reads as none, so one bad value never voids the whole setting. */
+    agent: z.enum(BOT_AGENTS).optional().catch(undefined),
+    /** Tidy-up's own launch (its model and options) on its agent; absent, the launch follows the
+     *  agent: the override agent's own (none saved here means its defaults), or the bot's. */
+    launch: BotLaunchSchema.optional().catch(undefined)
   })
 )
 
@@ -83,37 +93,56 @@ export type BotTidyUp = {
   at: string
   since?: number
   atSince?: number
+  agent?: BotAgent
+  launch?: BotLaunch
 }
 
 export function botTidyUp(bot: { tidyUp?: z.infer<typeof BotTidyUpSchema> }): BotTidyUp {
   const since = bot.tidyUp?.since
   const at = bot.tidyUp?.at
   const atSince = bot.tidyUp?.atSince
+  const agent = runOverrideAgent(bot.tidyUp?.agent)
+  const launch = bot.tidyUp?.launch
   return {
     on: bot.tidyUp?.on ?? true,
     every: bot.tidyUp?.every ?? 'night',
     at: at && TIDY_UP_TIME_PATTERN.test(at) ? at : TIDY_UP_DEFAULT_AT,
     ...(since !== undefined ? { since } : {}),
-    ...(atSince !== undefined ? { atSince } : {})
+    ...(atSince !== undefined ? { atSince } : {}),
+    ...(agent !== undefined ? { agent } : {}),
+    ...(launch !== undefined ? { launch } : {})
   }
 }
 
-/** The setting after an edit: turning it on stamps when, so only nights from then on catch up. */
-export function patchTidyUp(
-  current: BotTidyUp,
-  patch: Partial<Pick<BotTidyUp, 'on' | 'every' | 'at'>>,
-  now: number
-): BotTidyUp {
+/** An edit to the run override: a field's null clears that field; with both cleared the run is
+ *  the bot's own again. */
+export type BotTidyUpPatch = Partial<Pick<BotTidyUp, 'on' | 'every' | 'at'>> & {
+  agent?: BotAgent | null
+  launch?: BotLaunch | null
+}
+
+/** The setting after an edit: turning it on stamps when, so only nights from then on catch up.
+ *  A new override agent without a launch of its own drops the old agent's launch: a launch
+ *  belongs to its agent. Nulls clear; the saved setting never carries one. */
+export function patchTidyUp(current: BotTidyUp, patch: BotTidyUpPatch, now: number): BotTidyUp {
   const on = patch.on ?? current.on
   const since = on && !current.on ? now : current.since
   const at = patch.at ?? current.at
   const atSince = patch.at !== undefined && patch.at !== current.at ? now : current.atSince
+  const agent = patch.agent === null ? undefined : (patch.agent ?? current.agent)
+  const launch =
+    patch.launch === null
+      ? undefined
+      : (patch.launch ??
+        (patch.agent != null && patch.agent !== current.agent ? undefined : current.launch))
   return {
     on,
     every: patch.every ?? current.every,
     at,
     ...(since !== undefined ? { since } : {}),
-    ...(atSince !== undefined ? { atSince } : {})
+    ...(atSince !== undefined ? { atSince } : {}),
+    ...(agent !== undefined ? { agent } : {}),
+    ...(launch !== undefined ? { launch } : {})
   }
 }
 
@@ -158,7 +187,10 @@ export const BotTidyUpViewSchema = lazyZodSchema(() =>
       on: z.boolean(),
       every: z.enum(TIDY_UP_EVERY_CHOICES),
       // Optional so a newer client still reads an older host's view.
-      at: z.string().regex(TIDY_UP_TIME_PATTERN).optional()
+      at: z.string().regex(TIDY_UP_TIME_PATTERN).optional(),
+      // Tidy-up's own agent and launch, when it doesn't run on the bot's; optional, as `at` is.
+      agent: z.enum(BOT_AGENTS).optional(),
+      launch: BotLaunchSchema.optional()
     }),
     /** The last tidy-up that changed something. */
     last: BotTidyUpSummarySchema.extend({ undone: z.boolean() }).nullable(),

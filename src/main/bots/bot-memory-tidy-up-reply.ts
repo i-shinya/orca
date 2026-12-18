@@ -11,6 +11,8 @@ import {
   withLimit
 } from './automations/bot-background-run'
 import type { BotMemoryRecord } from './bot-memory-record'
+import { botTidyUp } from '../../shared/bots/bot-tidy-up'
+import { botWithRunOverride } from '../../shared/bots/bot-run-override'
 import { TIDY_UP_FAILURES, TIDY_UP_RUN_LIMIT_MS } from './bot-memory-tidy-up'
 import type { BotTidyUpRunnerDeps } from './bot-memory-tidy-up-runner-deps'
 import { refuseWhileHostShutsDown } from './bot-tidy-up-slots'
@@ -25,6 +27,9 @@ export function startTidyUpTurn(
   sessionId: string,
   prompt: string
 ): RunStart {
+  // The run starts on tidy-up's own agent and launch when it has them; everything else in the
+  // run (memory, home, notes) stays on the bot itself.
+  const setting = botTidyUp(bot)
   return startWithinLimit(
     watch,
     {
@@ -32,7 +37,7 @@ export function startTidyUpTurn(
       start: async () => {
         await gate.beforeFirstMessage()
         refuseWhileHostShutsDown()
-        const send = await deps.sessions.startConversation(bot, {
+        const send = await deps.sessions.startConversation(botWithRunOverride(bot, setting), {
           sessionId,
           text: prompt,
           // The whole Tidy-up prompt is quoted data (the bot's memory and chats), never a command.
