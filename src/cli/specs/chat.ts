@@ -15,5 +15,16 @@ export const CHAT_COMMAND_SPECS: CommandSpec[] = [
       'orca chat rename --name "Migrate auth to OAuth"',
       'orca chat rename --session <sessionId> --name "Release notes" --json'
     ]
+  },
+  {
+    path: ['chat', 'delete'],
+    summary: 'Delete a chat for good',
+    usage: 'orca chat delete [--session <id>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'session'],
+    notes: [
+      '--session takes the chat session id `orca agent launch` prints. Run inside a chat on this host, it defaults to that chat; on a paired host (--environment) it is required.',
+      'The chat, its records and its tabs are deleted on the host; the agent transcript stays. Only the owner deletes chats, except an agent whose own chat lives in a bot home, which may delete a chat that lives in any bot home.'
+    ],
+    examples: ['orca chat delete', 'orca chat delete --session <sessionId> --json']
   }
 ]
