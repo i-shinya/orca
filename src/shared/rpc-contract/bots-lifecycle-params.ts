@@ -26,7 +26,7 @@ import { BotAvatarColorSchema } from '../bots/bot-avatar-color'
 import { BotStoredOutfitSchema } from '../bots/bot-avatar-outfit'
 import { HANDED_WORKSPACES_MAX, HandedWorkspaceSchema } from '../bots/bot-made-for-workspaces'
 import { BotProposalSchema, BotProposalSeedSchema } from '../bots/bot-proposal'
-import { BotLookAroundSchema } from '../bots/bot-look-around'
+import { LOOK_AROUND_EVERY_CHOICES, LOOK_AROUND_FOCUS_MAX_LENGTH } from '../bots/bot-look-around'
 import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
@@ -213,8 +213,18 @@ export const BotUpdate = lazyZodSchema(() =>
         skillProjects: z.array(z.string().min(1)).max(BOT_MAX_SKILL_PROJECTS).optional(),
         projectId: z.string().min(1).max(256).nullable().optional(),
         projectSecretGrants: z.array(z.string().min(1).max(128)).max(100).optional(),
-        // Only the changed fields; the host merges them into the saved setting.
-        lookAround: BotLookAroundSchema.omit({ since: true }).partial().optional(),
+        // Only the changed fields; the host merges them into the saved setting. Its agent and
+        // launch are the look's own run override; null clears either, back to the bot's own.
+        lookAround: z
+          .object({
+            on: z.boolean().optional(),
+            every: z.enum(LOOK_AROUND_EVERY_CHOICES).optional(),
+            weekdaysOnly: z.boolean().optional(),
+            focus: z.string().max(LOOK_AROUND_FOCUS_MAX_LENGTH).optional(),
+            agent: z.enum(BOT_AGENTS).nullable().optional(),
+            launch: BotLaunchSchema.nullable().optional()
+          })
+          .optional(),
         // Only the changed fields, like Look around. Its agent and launch are tidy-up's own run
         // override; null clears either, back to the bot's own.
         tidyUp: z

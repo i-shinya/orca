@@ -351,6 +351,19 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
       next.tidyUp = kept
     }
   }
+  if (rest.agent !== undefined && rest.agent !== bot.agent && next.lookAround) {
+    // The same for a look's launch with no agent of its own.
+    const look = botLookAround(next)
+    if (
+      !look.agent &&
+      look.launch !== undefined &&
+      lookAround?.launch === undefined &&
+      typeof lookAround?.agent !== 'string'
+    ) {
+      const { launch: _droppedLook, ...keptLook } = look
+      next.lookAround = keptLook
+    }
+  }
   return rest.agent !== undefined && rest.agent !== bot.agent
     ? withUnrecordedBotHomeAgents(next, bot.agent)
     : next
