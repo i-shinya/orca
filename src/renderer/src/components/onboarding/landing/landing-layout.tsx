@@ -1,6 +1,6 @@
 import { ShortcutKeyCombo } from '../../ui/ShortcutKeyCombo'
 import type { ShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
-import logo from '../../../../../../resources/logo.svg'
+import { OrcaLogo } from '@/components/icons/OrcaLogo'
 import { useTranslate } from '@/i18n/use-translate'
 
 export type LandingShortcutItem = {
@@ -20,8 +20,7 @@ export function LandingBrand(): React.JSX.Element {
         className="flex items-center justify-center size-20 rounded-2xl @max-xs:size-12 @max-xs:rounded-xl border border-border/80 shadow-lg shadow-black/40"
         style={{ backgroundColor: '#12181e' }}
       >
-        <img
-          src={logo}
+        <OrcaLogo
           alt={t('auto.components.Landing.520304a067', 'Orca logo')}
           className="size-12 @max-xs:size-7"
         />
