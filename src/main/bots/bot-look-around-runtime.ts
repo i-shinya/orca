@@ -6,6 +6,8 @@ import {
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { AutomationService } from '../automations/automation-service'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { BotAutomationSessions } from '../automations/bot-automation-launch'
+import { botForLookAround } from '../../shared/bots/bot-look-around'
 import { botTurns, runtimeBotAutomationSessions } from './bot-automation-sessions'
 import { systemBackgroundRunPower } from './bot-background-run-power'
 import { requireStructuredHost } from './bot-chat-session'
@@ -23,6 +25,18 @@ import { watchBotTurnEnds } from './bot-run-turn-watch'
 
 const runners = new WeakMap<object, BotLookAroundRunner>()
 const continuedLookWatches = new WeakSet<object>()
+
+/** The automation sessions a look starts through: on Look around's own agent and launch when
+ *  it names them (botForLookAround), so a look runs where its setting says, not the bot's. */
+function lookSessions(
+  runtime: OrcaRuntimeService
+): Pick<BotAutomationSessions, 'startConversation' | 'sendToChat' | 'release'> {
+  const sessions = runtimeBotAutomationSessions(runtime)
+  return {
+    ...sessions,
+    startConversation: (bot, input) => sessions.startConversation(botForLookAround(bot), input)
+  }
+}
 
 export function isRegisteredLookOpening(
   runtime: OrcaRuntimeService,
@@ -45,7 +59,7 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
     store: runtime.lookAround,
     hadConversation: async (bot) =>
       (await runtime.listChatSessionTabs(folderWorkspaceKey(bot.folderWorkspaceId))).length > 0,
-    sessions: runtimeBotAutomationSessions(runtime),
+    sessions: lookSessions(runtime),
     stopTurn: botTurns.stop,
     turnRunning: botTurns.running,
     usageLimitOf: async (sessionId) => {
