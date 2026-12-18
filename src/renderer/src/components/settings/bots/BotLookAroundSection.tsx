@@ -22,10 +22,15 @@ import {
   LOOK_AROUND_EVERY_CHOICES,
   LOOK_AROUND_FOCUS_MAX_LENGTH,
   lookAroundSupported,
-  type BotLookAround,
+  type BotLookAroundPatch,
   type LookAroundEvery,
   type UpNextState
 } from '../../../../../shared/bots/bot-look-around'
+import { runOverrideAgent } from '../../../../../shared/bots/bot-run-override'
+import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
+import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
+import { useBotSettingsModel } from './use-bot-settings-model'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { lookAroundEveryLabel } from '../../../../../shared/bots/bot-look-around-every-label'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { Switch } from '@/components/ui/switch'
@@ -86,13 +91,27 @@ export function BotLookAroundSection({
     }
   }
   // Only the changed field, so quick edits and the bot's own chat edits never undo each other.
-  const change = (next: Partial<BotLookAround>): void => {
+  const change = (next: BotLookAroundPatch): void => {
     void update({ lookAround: next })
   }
   const typedFocus = focus.trim()
   useSaveOnClose(typedFocus !== setting.focus ? () => change({ focus: typedFocus }) : null)
+  const ownRun = setting.agent !== undefined || setting.launch !== undefined
+  const namedAgent = runOverrideAgent(setting.agent)
+  const runAgent = namedAgent && lookAroundSupported(namedAgent) ? namedAgent : bot.agent
+  const menu = useBotAgentMenu(bot.hostId, true, runAgent)
+  const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
+  const defaultModelHint = useBotSettingsModel(bot, worktreeId)
+  const setRunSetup = (setup: BotAgentSetup): void => {
+    // A look only runs on the agents lookAroundSupported names; a pick of another is not saved,
+    // so what the section shows stays what a look would run on.
+    if (!lookAroundSupported(setup.agent)) {
+      return
+    }
+    change({ agent: setup.agent, launch: setup.launch ?? null })
+  }
 
-  if (!lookAroundSupported(bot.agent)) {
+  if (!lookAroundSupported(runAgent)) {
     return null
   }
   const state = upNext?.state
@@ -125,7 +144,7 @@ export function BotLookAroundSection({
             description={t(
               'settings.bots.lookAround.everyDescription',
               'Each look uses your {{agent}} plan, like a short chat.',
-              { agent: botAgentLabel(bot.agent) }
+              { agent: botAgentLabel(runAgent) }
             )}
             control={
               <Select
@@ -158,6 +177,60 @@ export function BotLookAroundSection({
             checked={setting.weekdaysOnly}
             onChange={() => change({ weekdaysOnly: !setting.weekdaysOnly })}
           />
+          <SettingsRow
+            label={t('settings.bots.lookAround.runsOn', 'Runs on')}
+            description={
+              ownRun
+                ? t(
+                    'settings.bots.lookAround.runsOnOwn',
+                    'Its own agent and model, set apart from the bot’s: later changes to the bot’s don’t apply here.'
+                  )
+                : t(
+                    'settings.bots.lookAround.runsOnBot',
+                    'The bot’s agent and model, as its chats run.'
+                  )
+            }
+            control={
+              <Select
+                value={ownRun ? 'own' : 'bot'}
+                onValueChange={(value) => {
+                  if (value === 'own' && !ownRun) {
+                    change({ agent: bot.agent, launch: bot.launch ?? null })
+                  } else if (value === 'bot' && ownRun) {
+                    change({ agent: null, launch: null })
+                  }
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="min-w-[138px] max-w-full"
+                  aria-label={t('settings.bots.lookAround.runsOn', 'Runs on')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" align="end">
+                  <SelectItem value="bot">
+                    {t('settings.bots.lookAround.runsOnBotChoice', 'The bot’s agent')}
+                  </SelectItem>
+                  <SelectItem value="own">
+                    {t('settings.bots.lookAround.runsOnOwnChoice', 'Its own agent')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            }
+          />
+          {ownRun ? (
+            <BotAgentLaunchPicker
+              model={menu.model}
+              choices={menu.choices}
+              value={{ agent: runAgent, launch: setting.launch }}
+              worktreeId={worktreeId}
+              defaultModelHint={defaultModelHint}
+              withPermission={false}
+              variant="switcher"
+              onChange={(setup) => setRunSetup(setup)}
+            />
+          ) : null}
           <div className="space-y-2 py-3">
             <Label htmlFor={`bot-look-for-${bot.id}`}>
               {t('settings.bots.lookAround.focus', 'Look for')}
