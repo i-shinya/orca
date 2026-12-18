@@ -1,0 +1,772 @@
+name: Fork Release
+
+# Personal-fork release pipeline (see FORK.md). Upstream's release-cut
+# workflows are not reusable in a fork (repository guards, signing secrets),
+# so this workflow is self-contained: detect the newest upstream release,
+# rebase fork/patches onto its tag, build unsigned Windows/Linux/macOS
+# packages, and publish them to this fork's Releases under the fork version
+# scheme.
+#
+# Failure policy: a rebase conflict fails the prepare job before anything is
+# built or published; already-published releases are never touched. Release
+# tags are unique (fork version = upstream patch x 100 + sequence) and are
+# never moved, deleted, or re-created.
+#
+# Main-line split: the macOS arm64 runners are capacity-constrained, so the
+# release does not let them gate Windows/Linux. If the full orcad template
+# path fails, a fallback job merges the slots the lanes did produce and
+# builds a main-line template (Linux/Windows slots gated, darwin slots
+# included only when their lanes ran); the Windows/Linux legs then publish
+# without macOS assets, and the Mac legs build only when the template is
+# complete. A main-line-only release does not satisfy the schedule skip, so
+# the next run tries again for a complete release on the same base.
+
+on:
+  schedule:
+    # 12:30 UTC = 21:30 JST, just after upstream's main release window.
+    - cron: '30 12 * * *'
+  workflow_dispatch:
+    inputs:
+      base_tag:
+        description: 'Upstream release tag to base the build on (default: latest upstream release)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+
+jobs:
+  prepare:
+    name: Detect upstream release and rebase patches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      build_needed: ${{ steps.plan.outputs.build_needed }}
+      base_tag: ${{ steps.plan.outputs.base_tag }}
+      fork_version: ${{ steps.plan.outputs.fork_version }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      source_sha: ${{ steps.plan.outputs.source_sha }}
+    steps:
+      - name: Checkout fork/patches
+        uses: actions/checkout@v6
+        with:
+          ref: fork/patches
+          fetch-depth: 0
+
+      - name: Resolve base, rebase, and compute fork version
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BASE_TAG: ${{ inputs.base_tag }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B fork/patches origin/fork/patches
+
+          if [ -n "$INPUT_BASE_TAG" ]; then
+            base_tag="$INPUT_BASE_TAG"
+          else
+            base_tag="$(gh api repos/stablyai/orca/releases/latest --jq .tag_name)"
+          fi
+          echo "Upstream base tag: $base_tag"
+          if ! [[ "$base_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Base tag $base_tag is not a plain vX.Y.Z release tag; refusing to continue."
+            exit 1
+          fi
+
+          # On schedule, skip when the newest fork release already sits on this base.
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            latest_fork_tag="$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '[.[].tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | first // empty')"
+            if [ -n "$latest_fork_tag" ]; then
+              fork_digits="${latest_fork_tag#v}"
+              fork_digits="${fork_digits##*.}"
+              latest_base="v${latest_fork_tag#v}"
+              latest_base="${latest_base%.*}.$((fork_digits / 100))"
+              echo "Newest fork release: $latest_fork_tag (base $latest_base)"
+              if [ "$latest_base" = "$base_tag" ]; then
+                # Only a complete release (macOS assets included) satisfies the
+                # skip; a main-line-only release means the Mac legs are still
+                # owed on this base, so build the next sequence number.
+                latest_assets="$(gh api "repos/${{ github.repository }}/releases/tags/$latest_fork_tag" --jq '[.assets[].name] | join(" ")')"
+                case " $latest_assets " in
+                  *" orca-macos-arm64.dmg "*)
+                    echo "build_needed=false" >> "$GITHUB_OUTPUT"
+                    echo "::notice::No new upstream release since $latest_fork_tag, and that release is complete; skipping build."
+                    exit 0
+                    ;;
+                  *)
+                    echo "::notice::Newest fork release $latest_fork_tag has no macOS assets yet; building the next sequence to try for a complete release."
+                    ;;
+                esac
+              fi
+            fi
+          fi
+
+          git remote add upstream https://github.com/stablyai/orca.git
+          git fetch --no-tags upstream "refs/tags/$base_tag:refs/tags/$base_tag"
+
+          # The fork series sits on the base recorded in .fork-base. Upstream
+          # release tags can diverge (v1.4.309 is not an ancestor of v1.4.310),
+          # so a plain rebase from the merge-base would replay upstream's own
+          # release commits and conflict. Rebasing --onto the recorded base
+          # replays exactly the fork commits.
+          recorded_base="$(cat .fork-base 2>/dev/null || true)"
+          if [ -n "$recorded_base" ] && [ "$recorded_base" != "$base_tag" ] \
+            && [[ "$recorded_base" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            git fetch --no-tags upstream "refs/tags/$recorded_base:refs/tags/$recorded_base"
+            echo "Rebasing the fork series onto $base_tag (recorded base: $recorded_base)"
+            if ! git rebase --onto "$base_tag" "$recorded_base"; then
+              git rebase --abort || true
+              echo "::error::Rebase of fork/patches onto $base_tag conflicted. Stopping before any build or publish; previously published releases are untouched. Resolve the conflict manually."
+              exit 1
+            fi
+            echo "$base_tag" > .fork-base
+            git add .fork-base
+            git commit -m "chore(fork): record base $base_tag"
+            git push --force-with-lease origin fork/patches
+          elif git merge-base --is-ancestor "$base_tag" HEAD; then
+            echo "fork/patches is already based on $base_tag; no rebase needed."
+          else
+            echo "Rebasing fork/patches onto $base_tag"
+            if ! git rebase "$base_tag"; then
+              git rebase --abort || true
+              echo "::error::Rebase of fork/patches onto $base_tag conflicted. Stopping before any build or publish; previously published releases are untouched. Resolve the conflict manually."
+              exit 1
+            fi
+            git push --force-with-lease origin fork/patches
+          fi
+
+          base_version="${base_tag#v}"
+          major="${base_version%%.*}"
+          rest="${base_version#*.}"
+          minor="${rest%%.*}"
+          patch="${rest##*.}"
+          # Fork patch component = upstream patch x 100 + sequence (1-99), as a
+          # single number: base 1.4.309 -> 1.4.30901, 1.4.30902, ...
+          max_serial=0
+          while IFS= read -r tag; do
+            if [[ "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              digits="${BASH_REMATCH[3]}"
+              if [ "${BASH_REMATCH[1]}" = "$major" ] && [ "${BASH_REMATCH[2]}" = "$minor" ] \
+                && [ $((digits / 100)) -eq "$patch" ] && [ $((digits % 100)) -gt "$max_serial" ]; then
+                max_serial=$((digits % 100))
+              fi
+            fi
+          done < <(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '.[].tag_name')
+          fork_version="${major}.${minor}.$((patch * 100 + max_serial + 1))"
+          echo "Fork version: $fork_version (tag v$fork_version)"
+
+          echo "build_needed=true" >> "$GITHUB_OUTPUT"
+          echo "base_tag=$base_tag" >> "$GITHUB_OUTPUT"
+          echo "fork_version=$fork_version" >> "$GITHUB_OUTPUT"
+          echo "release_tag=v$fork_version" >> "$GITHUB_OUTPUT"
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # The fork builds the template with upstream's slot-building lanes but skips
+  # the cross-OS qualification test suites (and the template cache wrapper):
+  # a personal release does not need upstream's release gating, and a single
+  # flaky lane must not block it. The template itself is unchanged.
+  orcad-template:
+    name: Build orcad template
+    needs: prepare
+    if: needs.prepare.outputs.build_needed == 'true'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/node-server-tests.yml
+    with:
+      ref: ${{ needs.prepare.outputs.source_sha }}
+      build_template: true
+      skip_tests: true
+
+  # Template resolution, and the main-line fallback. This job always runs
+  # after the full template path and decides from the run's artifacts, not
+  # from the caller job's result: if the full path already uploaded an
+  # orcad-template artifact, this job just reports how complete it is. If
+  # not (in practice the macos-15 lane starved of a runner and the full path
+  # failed), it merges the slots the lanes did produce and builds a
+  # template from exactly those. The merge gate still requires every Linux
+  # and Windows slot, so the main line never ships a template that is short
+  # on the platforms it serves; darwin slots ride along only when their
+  # lanes ran. The template manifest inventories exactly the targets
+  # included, so a missing target is visible in the artifact itself.
+  template-fallback:
+    name: Resolve or build main-line orcad template
+    needs: [prepare, orcad-template]
+    if: >-
+      ${{ always() && needs.prepare.outputs.build_needed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      targets: ${{ steps.resolve.outputs.targets }}
+      complete: ${{ steps.resolve.outputs.complete }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Download the full path's template, if it produced one
+        id: existing-download
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: orcad-template
+          path: ${{ runner.temp }}/existing-template
+
+      - name: Check for an existing template artifact
+        id: existing
+        shell: bash
+        env:
+          FULL_RESULT: ${{ needs.orcad-template.result }}
+        run: |
+          manifest="$RUNNER_TEMP/existing-template/orcad-template.json"
+          if [ -f "$manifest" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            node -e "
+            const fs = require('node:fs')
+            const all = ['darwin-arm64', 'darwin-x64', 'linux-arm64-glibc', 'linux-x64-glibc', 'linux-arm64-musl', 'linux-x64-musl', 'win32-arm64', 'win32-x64']
+            const targets = Object.keys(JSON.parse(fs.readFileSync(process.argv[1], 'utf8')).targets ?? {})
+            const missing = all.filter((target) => !targets.includes(target))
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'complete=' + (missing.length === 0) + '\n')
+            console.log('Existing template targets:', targets.join(','), '| missing:', missing.join(',') || 'none')
+            " "$manifest"
+            echo "The full template path (result: $FULL_RESULT) already produced the template; reusing it."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+            echo "No template artifact from the full path (result: $FULL_RESULT); building the main-line template from the lane slots."
+          fi
+
+      - uses: ./.github/actions/install-node-dependencies
+        if: steps.existing.outputs.exists != 'true'
+
+      - name: Collect every lane's slot
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: orcad-prebuild-*
+          path: ${{ runner.temp }}/orcad-prebuild-lanes
+
+      - name: Collect the Windows process-table addons
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-windows-process-tree
+          path: .build/windows-process-tree
+
+      - name: Collect the Windows CLI launchers
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-windows-cli-launcher
+          path: .build/windows-cli-launcher
+
+      - name: Collect the Windows security addons
+        if: steps.existing.outputs.exists != 'true' && hashFiles('config/scripts/native-build/windows/build-windows-security-addon.mjs', 'config/scripts/build-windows-security-addon.mjs') != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-windows-security
+          path: .build/windows-security
+
+      - name: Collect the Windows registry addons
+        if: steps.existing.outputs.exists != 'true' && hashFiles('config/scripts/native-build/windows/build-windows-registry-addon.mjs') != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-windows-registry
+          path: .build/windows-registry
+
+      - name: Collect the mobile web bundle
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-mobile-web-bundle
+          path: out/mobile-web
+
+      - name: Merge the lanes and gate the main-line slot matrix
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          node "$(if [ -f config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs ]; then printf %s config/scripts/orcad-distribution/prebuilds/merge-orcad-prebuilds.mjs; else printf %s config/scripts/merge-orcad-prebuilds.mjs; fi)" "$RUNNER_TEMP"/orcad-prebuild-lanes/*
+          pnpm build:orcad-prebuilds --require-slots linux-arm64-glibc,linux-x64-glibc,linux-arm64-musl,linux-x64-musl,win32-arm64,win32-x64
+          pnpm build:orcad-prebuilds --require-slots linux-x64-glibc217
+
+      - name: Work out which targets the merged slots cover
+        if: steps.existing.outputs.exists != 'true'
+        id: plan
+        shell: bash
+        run: |
+          node -e "
+          const fs = require('node:fs')
+          const all = ['darwin-arm64', 'darwin-x64', 'linux-arm64-glibc', 'linux-x64-glibc', 'linux-arm64-musl', 'linux-x64-musl', 'win32-arm64', 'win32-x64']
+          const slots = Object.keys(JSON.parse(fs.readFileSync('out/orcad-prebuilds/manifest.json', 'utf8')).slots ?? {})
+          const targets = all.filter((target) => slots.includes(target))
+          const missing = all.filter((target) => !slots.includes(target))
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'targets=' + targets.join(',') + '\n')
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'complete=' + (missing.length === 0) + '\n')
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Main-line orcad template\n\nIncluded targets: ' + targets.join(', ') + '\n\nMissing targets: ' + (missing.join(', ') || 'none') + '\n')
+          console.log('targets:', targets.join(','), '| missing:', missing.join(',') || 'none')
+          "
+
+      - name: Build the main-line desktop orcad template
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        env:
+          TARGETS: ${{ steps.plan.outputs.targets }}
+          COMPLETE: ${{ steps.plan.outputs.complete }}
+        run: |
+          if [ "$COMPLETE" = "true" ]; then
+            pnpm build:orcad-template
+          else
+            pnpm run build:packages
+            node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/template/build-orcad-template.mjs --targets "$TARGETS"
+          fi
+
+      - name: Upload the main-line template
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: orcad-template
+          path: out/orcad-template/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+      - name: Resolve template completeness
+        id: resolve
+        if: always()
+        shell: bash
+        env:
+          EXISTS: ${{ steps.existing.outputs.exists }}
+          EXISTING_COMPLETE: ${{ steps.existing.outputs.complete }}
+          PLAN_TARGETS: ${{ steps.plan.outputs.targets }}
+          PLAN_COMPLETE: ${{ steps.plan.outputs.complete }}
+        run: |
+          if [ "$EXISTS" = "true" ]; then
+            echo "targets=" >> "$GITHUB_OUTPUT"
+            echo "complete=$EXISTING_COMPLETE" >> "$GITHUB_OUTPUT"
+          else
+            echo "targets=$PLAN_TARGETS" >> "$GITHUB_OUTPUT"
+            echo "complete=$PLAN_COMPLETE" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Single dependency point for the build legs: the template is complete
+  # when it inventories every target (whichever path produced it). Only a
+  # complete template unlocks the Mac legs.
+  template:
+    name: Resolve orcad template
+    needs: [prepare, template-fallback]
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.build_needed == 'true' &&
+      needs.template-fallback.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      complete: ${{ steps.resolve.outputs.complete }}
+    steps:
+      - name: Report template completeness
+        id: resolve
+        shell: bash
+        env:
+          TEMPLATE_COMPLETE: ${{ needs.template-fallback.outputs.complete }}
+        run: |
+          if [ "$TEMPLATE_COMPLETE" = "true" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            echo "Template complete: every target is bundled; the Mac legs will build."
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Template is main-line only (a target slot is missing); this release ships without macOS assets."
+          fi
+
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: [prepare, template]
+    # The explicit result check matters: the implicit success() gate looks
+    # at every ancestor job, and the full template path may have failed on
+    # the way here (that is exactly the main-line split's happy path).
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.build_needed == 'true' &&
+      needs.template.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win-x64
+            os: windows-2022
+            assets: |
+              dist/orca-windows-setup.exe
+              dist/orca-windows-setup.exe.blockmap
+              dist/latest.yml
+              dist/stable.yml
+          - platform: linux-x64
+            os: ubuntu-24.04
+            assets: |
+              dist/orca-linux.AppImage
+              dist/orca-ide_*_amd64.deb
+              dist/orca-ide-*.x86_64.rpm
+              dist/latest-linux.yml
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      ORCA_FORK_BUILD: '1'
+      ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.fork_version }}
+      ORCA_BUILD_IDENTITY: stable
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout the rebased patch tree
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Setup Node.js
+        id: setup-node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Use external node-gyp (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          npm install -g node-gyp@11.5.0
+          echo "npm_config_node_gyp=$(npm root -g)/node-gyp/bin/node-gyp.js" >> "$GITHUB_ENV"
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-atspi-2.0 at-spi2-core xclip xdotool rpm
+
+      - name: Ensure Rust toolchain
+        shell: bash
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            rustup toolchain install stable --profile minimal
+            rustup default stable
+          fi
+          cargo --version
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: pnpm install --frozen-lockfile
+
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build internal packages (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if [ -d node_modules/bun ]; then
+            pnpm rebuild bun
+          fi
+          pnpm run --if-present build:packages
+
+      - name: Prepare Windows Electron native runtime
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/prepare-native-runtime
+        with:
+          native-runtime: electron
+          node-version: ${{ steps.setup-node.outputs.node-version }}
+
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build app
+        shell: bash
+        run: pnpm run build:release
+        env:
+          ORCA_POSTHOG_WRITE_KEY: ''
+
+      - name: Download merged orcad template
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+
+      # Packaging verifies the bundled template against its own manifest:
+      # scope the check to the targets the template actually inventories
+      # (all of them on the complete path, the main-line subset otherwise).
+      - name: Scope template verification to the bundled targets
+        shell: bash
+        run: |
+          node -e "
+          const fs = require('node:fs')
+          const manifest = JSON.parse(fs.readFileSync('out/orcad-template/orcad-template.json', 'utf8'))
+          const targets = Object.keys(manifest.targets ?? {}).filter((target) => target !== 'linux-x64-glibc217')
+          fs.appendFileSync(process.env.GITHUB_ENV, 'ORCA_TEMPLATE_VERIFY_TARGETS=' + targets.join(',') + '\n')
+          console.log('Packaging will verify template targets:', targets.join(','))
+          "
+
+      - name: Ensure Electron native runtime
+        shell: bash
+        run: node "$(if [ -f config/scripts/native-build/node-addons/ensure-native-runtime.mjs ]; then printf %s config/scripts/native-build/node-addons/ensure-native-runtime.mjs; else printf %s config/scripts/ensure-native-runtime.mjs; fi)" --runtime=electron
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+          # Bridge clients read stable.yml; it is byte-identical to latest.yml.
+          cp dist/latest.yml dist/stable.yml
+          ls -l dist
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+          ORCA_WIN_UNINSTALLER_EXPORT_PATH: ${{ runner.temp }}/uninstaller/orca-uninstaller.exe
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --linux AppImage deb rpm --x64 --publish never
+          ls -l dist
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.platform }}
+          path: ${{ matrix.assets }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload packaged app-update.yml for inspection (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: win-app-update-yml
+          path: dist/win-unpacked/resources/app-update.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  # The Mac legs build only when the template is complete: the arm64 leg
+  # needs a macos-15 runner anyway, and shipping the pair together keeps a
+  # release's macOS assets all-or-nothing.
+  build-mac:
+    name: Build Mac (${{ matrix.platform }})
+    needs: [prepare, template]
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.build_needed == 'true' &&
+      needs.template.outputs.complete == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: mac-arm64
+            os: macos-15
+            arch: arm64
+            assets: |
+              dist/orca-macos-arm64.dmg
+              dist/orca-macos-arm64.dmg.blockmap
+              dist/Orca-*-arm64-mac.zip
+              dist/Orca-*-arm64-mac.zip.blockmap
+              dist/latest-arm64.yml
+          - platform: mac-x64
+            os: macos-15-intel
+            arch: x64
+            assets: |
+              dist/orca-macos-x64.dmg
+              dist/orca-macos-x64.dmg.blockmap
+              dist/Orca-*-mac.zip
+              dist/Orca-*-mac.zip.blockmap
+              dist/latest-mac.yml
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      ORCA_FORK_BUILD: '1'
+      ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.fork_version }}
+      ORCA_BUILD_IDENTITY: stable
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout the rebased patch tree
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Setup Node.js
+        id: setup-node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+
+      - name: Ensure Rust toolchain
+        shell: bash
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            rustup toolchain install stable --profile minimal
+            rustup default stable
+          fi
+          cargo --version
+
+      - name: Install dependencies (macOS)
+        shell: bash
+        run: pnpm install --frozen-lockfile --cpu=current,${{ matrix.arch }}
+
+      - name: Install mobile dependencies
+        uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build app
+        shell: bash
+        run: pnpm run build:release
+        env:
+          ORCA_POSTHOG_WRITE_KEY: ''
+
+      - name: Download merged orcad template
+        uses: actions/download-artifact@v8
+        with:
+          name: orcad-template
+          path: out/orcad-template
+
+      - name: Scope template verification to the bundled targets
+        shell: bash
+        run: |
+          node -e "
+          const fs = require('node:fs')
+          const manifest = JSON.parse(fs.readFileSync('out/orcad-template/orcad-template.json', 'utf8'))
+          const targets = Object.keys(manifest.targets ?? {}).filter((target) => target !== 'linux-x64-glibc217')
+          fs.appendFileSync(process.env.GITHUB_ENV, 'ORCA_TEMPLATE_VERIFY_TARGETS=' + targets.join(',') + '\n')
+          console.log('Packaging will verify template targets:', targets.join(','))
+          "
+
+      - name: Prepare pinned Node runtime (macOS)
+        shell: bash
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$(if [ -f config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs ]; then printf %s config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs; else printf %s config/scripts/pinned-node-downloads.mjs; fi)" darwin-${{ matrix.arch }}
+
+      - name: Ensure Electron native runtime
+        shell: bash
+        run: node "$(if [ -f config/scripts/native-build/node-addons/ensure-native-runtime.mjs ]; then printf %s config/scripts/native-build/node-addons/ensure-native-runtime.mjs; else printf %s config/scripts/ensure-native-runtime.mjs; fi)" --runtime=electron
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+
+      - name: Package (macOS, unsigned)
+        shell: bash
+        run: |
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --mac dmg zip --${{ matrix.arch }} --publish never
+          ls -l dist
+        env:
+          ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
+          ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+          # The fork has no signing identity: the builder config ad-hoc signs
+          # nested helpers, the app itself ships unsigned for manual install,
+          # and macOS auto-update stays off (see FORK.md).
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.platform }}
+          path: ${{ matrix.assets }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish fork release
+    needs: [prepare, build, build-mac]
+    # The Mac legs may be skipped (main-line template) or failed; neither
+    # blocks the Windows/Linux release.
+    if: >-
+      ${{ !cancelled() && needs.prepare.outputs.build_needed == 'true' &&
+      needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Download build assets
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: assets
+          merge-multiple: true
+
+      - name: Create draft release and upload assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.release_tag }}
+          BASE_TAG: ${{ needs.prepare.outputs.base_tag }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+          WITH_MAC: ${{ needs.build-mac.result == 'success' }}
+        run: |
+          set -euo pipefail
+          ls -l assets
+          required=(orca-windows-setup.exe orca-windows-setup.exe.blockmap latest.yml stable.yml orca-linux.AppImage latest-linux.yml)
+          notes="Personal fork build based on upstream $BASE_TAG. Unsigned builds; see FORK.md for the version scheme and notes."
+          if [ "$WITH_MAC" = "true" ]; then
+            required+=(orca-macos-arm64.dmg orca-macos-x64.dmg latest-mac.yml latest-arm64.yml)
+            notes="$notes The macOS builds are unsigned and for manual installation only (auto-update does not apply to them)."
+          else
+            # No macOS assets and no macOS manifests: a Mac resolving this
+            # release finds nothing to download instead of a manifest that
+            # points at assets which are not there.
+            notes="$notes This build has no macOS assets (the macOS arm64 runners were unavailable when it was cut); a later build on the same upstream base adds them."
+            echo "::notice::Publishing without macOS assets (build-mac result: ${{ needs.build-mac.result }})."
+          fi
+          for asset in "${required[@]}"; do
+            if [ ! -f "assets/$asset" ]; then
+              echo "::error::Required release asset $asset is missing; refusing to publish."
+              exit 1
+            fi
+          done
+          gh release create "$TAG" --repo "${{ github.repository }}" --target "$SOURCE_SHA" \
+            --draft --title "$TAG" \
+            --notes "$notes"
+          gh release upload "$TAG" --repo "${{ github.repository }}" assets/*
+
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false
+
+      - name: Verify manifests are fetchable from the release
+        shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.release_tag }}
+          WITH_MAC: ${{ needs.build-mac.result == 'success' }}
+        run: |
+          set -euo pipefail
+          manifests=(stable.yml latest.yml latest-linux.yml)
+          if [ "$WITH_MAC" = "true" ]; then
+            manifests+=(latest-mac.yml latest-arm64.yml)
+          fi
+          for manifest in "${manifests[@]}"; do
+            url="https://github.com/${{ github.repository }}/releases/download/$TAG/$manifest"
+            echo "HEAD $url"
+            curl -fsSL -o /dev/null "$url"
+          done
+          echo "All published update manifests are fetchable."
