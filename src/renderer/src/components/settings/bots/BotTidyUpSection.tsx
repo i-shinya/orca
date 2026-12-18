@@ -22,9 +22,13 @@ import {
   TIDY_UP_TIME_PATTERN,
   tidyUpChangeCount,
   tidyUpTimeChoices,
-  type BotTidyUp,
+  type BotTidyUpPatch,
   type TidyUpEvery
 } from '../../../../../shared/bots/bot-tidy-up'
+import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
+import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
+import { useBotSettingsModel } from './use-bot-settings-model'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { Switch } from '@/components/ui/switch'
 import { SettingsRow, SettingsSubsectionHeader } from '../form-controls/SettingsFormControls'
@@ -50,8 +54,16 @@ export function BotTidyUpSection({
   const { view, tidyNow, undo } = useBotTidyUp(bot)
   const [reviewing, setReviewing] = useState(false)
   // Only the changed field, so quick edits never undo each other.
-  const change = (next: Partial<BotTidyUp>): void => {
+  const change = (next: BotTidyUpPatch): void => {
     void update({ tidyUp: next })
+  }
+  const ownRun = setting.agent !== undefined || setting.launch !== undefined
+  const runAgent = setting.agent ?? bot.agent
+  const menu = useBotAgentMenu(bot.hostId, true, runAgent)
+  const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
+  const defaultModelHint = useBotSettingsModel(bot, worktreeId)
+  const setRunSetup = (setup: BotAgentSetup): void => {
+    change({ agent: setup.agent, launch: setup.launch ?? null })
   }
   if (!tidyUpSupported(bot.agent)) {
     return null
@@ -154,6 +166,60 @@ export function BotTidyUpSection({
               </div>
             }
           />
+          <SettingsRow
+            label={t('settings.bots.tidyUp.runsOn', 'Runs on')}
+            description={
+              ownRun
+                ? t(
+                    'settings.bots.tidyUp.runsOnOwn',
+                    'Its own agent and model, set apart from the bot’s: later changes to the bot’s don’t apply here.'
+                  )
+                : t(
+                    'settings.bots.tidyUp.runsOnBot',
+                    'The bot’s agent and model, as its chats run.'
+                  )
+            }
+            control={
+              <Select
+                value={ownRun ? 'own' : 'bot'}
+                onValueChange={(value) => {
+                  if (value === 'own' && !ownRun) {
+                    change({ agent: bot.agent, launch: bot.launch ?? null })
+                  } else if (value === 'bot' && ownRun) {
+                    change({ agent: null, launch: null })
+                  }
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="min-w-[138px] max-w-full"
+                  aria-label={t('settings.bots.tidyUp.runsOn', 'Runs on')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" align="end">
+                  <SelectItem value="bot">
+                    {t('settings.bots.tidyUp.runsOnBotChoice', 'The bot’s agent')}
+                  </SelectItem>
+                  <SelectItem value="own">
+                    {t('settings.bots.tidyUp.runsOnOwnChoice', 'Its own agent')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            }
+          />
+          {ownRun ? (
+            <BotAgentLaunchPicker
+              model={menu.model}
+              choices={menu.choices}
+              value={{ agent: runAgent, launch: setting.launch }}
+              worktreeId={worktreeId}
+              defaultModelHint={defaultModelHint}
+              withPermission={false}
+              variant="switcher"
+              onChange={(setup) => setRunSetup(setup)}
+            />
+          ) : null}
           <SettingsRow
             label={t('settings.bots.tidyUp.lastTidied', 'Last tidied')}
             description={

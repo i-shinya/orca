@@ -215,12 +215,15 @@ export const BotUpdate = lazyZodSchema(() =>
         projectSecretGrants: z.array(z.string().min(1).max(128)).max(100).optional(),
         // Only the changed fields; the host merges them into the saved setting.
         lookAround: BotLookAroundSchema.omit({ since: true }).partial().optional(),
-        // Only the changed fields, like Look around.
+        // Only the changed fields, like Look around. Its agent and launch are tidy-up's own run
+        // override; null clears either, back to the bot's own.
         tidyUp: z
           .object({
             on: z.boolean().optional(),
             every: z.enum(TIDY_UP_EVERY_CHOICES).optional(),
-            at: TidyUpTimeSchema.optional()
+            at: TidyUpTimeSchema.optional(),
+            agent: z.enum(BOT_AGENTS).nullable().optional(),
+            launch: BotLaunchSchema.nullable().optional()
           })
           .optional(),
         /** One card's answer, merged on the host into what the bot has, so answers on other cards are kept.
