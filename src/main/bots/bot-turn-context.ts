@@ -28,7 +28,8 @@ import {
 } from './bot-turn-given'
 import { NO_BOT_CHAT_JOURNAL } from './bot-turn-rows'
 import { endBotTurnMemory } from './bot-turn-end-memory'
-import { botRulesBlock, readBotHomeFiles } from './bot-preamble'
+import { currentBotRules, readBotHomeFiles } from './bot-preamble'
+import type { BotPreambleConnectors } from './bot-preamble-connectors'
 import { botTurnFirstRunRules, carriesBotFirstRunRules } from './bot-turn-first-run'
 import type { BotHomeFilesystem } from './bot-home'
 import { type BotMemoryRecord, createBotMemoryRecord } from './bot-memory-record'
@@ -70,7 +71,9 @@ export function createBotTurnContext(
   unansweredQuestionNote: BotTurnNoteRead = async () => null,
   /** Current metadata, so a rename also reaches an already-running chat. */
   currentBotName: (botId: string) => string | null = () => null,
-  turnEndWaitMs?: number
+  turnEndWaitMs?: number,
+  /** The bot record's connectors now, so a mid-session (dis)connect reaches running chats. */
+  currentBotConnectors: (botId: string) => BotPreambleConnectors | null = () => null
 ): BotTurnContext {
   const readTopics = (folder: string): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, folder)
   // Per session, in memory: after a host restart, `launched` says what the relaunched agent read.
@@ -110,7 +113,7 @@ export function createBotTurnContext(
   const withOrcaRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null) => {
     const known = {
       ...entry.orcaRules,
-      ...(entry.orcaRules.agent ? { block: botRulesBlock(entry.orcaRules.agent) } : {}),
+      ...currentBotRules(entry.orcaRules, currentBotConnectors(entry.botId)),
       name: currentBotName(entry.botId) ?? entry.orcaRules.name
     }
     return withBotRulesUpdate(known, held, plan, (orcaRules) => update(sessionId, { orcaRules }))

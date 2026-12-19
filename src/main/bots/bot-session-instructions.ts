@@ -2,6 +2,9 @@
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import { botRulesBlock, botSessionPreamble } from './bot-preamble'
+import { botPreambleConnectors } from './bot-preamble-connectors'
+
+export { botPreambleConnectorsOf } from './bot-preamble-connectors'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import type { BotTurnContext } from './bot-turn-context'
 
@@ -39,7 +42,18 @@ type BotSessionLaunch = Pick<
 export async function botSessionInstructions(
   context: Pick<BotTurnContext, 'launched' | 'linkedSkillsLaunched'>,
   bots: readonly (Pick<Bot, 'id' | 'name' | 'agent' | 'folderWorkspaceId'> &
-    Partial<Pick<Bot, 'skillProjects'>>)[],
+    Partial<
+      Pick<
+        Bot,
+        | 'skillProjects'
+        | 'slack'
+        | 'slackApps'
+        | 'linear'
+        | 'linearWorkspaces'
+        | 'github'
+        | 'google'
+      >
+    >)[],
   record: BotSessionLaunch,
   launchDirectory: string,
   /** How to use its linked projects' skills; a resumed agent gets it on its next turn. */
@@ -59,6 +73,7 @@ export async function botSessionInstructions(
     (bot, files, agent) => {
       // Unlinking leaves an empty list, so a bot without one never had linked skills to replace.
       neverLinked = bot.skillProjects === undefined
+      const connectors = botPreambleConnectors(bot)
       context.launched(
         record.sessionId,
         bot.id,
@@ -66,8 +81,9 @@ export async function botSessionInstructions(
         files,
         startsFresh(record),
         {
-          block: botRulesBlock(agent),
+          block: botRulesBlock(agent, connectors),
           agent,
+          connectors,
           name: bot.name,
           delivered: rulesDelivered(record),
           recorded: record.instructionsKey ?? null,

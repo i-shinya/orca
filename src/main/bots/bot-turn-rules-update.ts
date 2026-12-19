@@ -6,6 +6,7 @@ import type { BotAgent } from '../../shared/bot-types'
 import type { StructuredAgentSessionTurnContextPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { botTurnFingerprint as fingerprint } from './bot-turn-memory-update'
 import { botNameLine } from './bot-preamble'
+import type { BotPreambleConnectors } from './bot-preamble-connectors'
 
 // Bumped when stored keys stop vouching for contexts; v2: resumed Claude kept its first prompt.
 const KEY_VERSION = 'v2'
@@ -27,6 +28,8 @@ export type BotLaunchedRules = {
   block: string
   /** Session provider so dynamic host-setting rules refresh on the next turn of running chats. */
   agent?: BotAgent
+  /** The bot record's connectors at launch, so its gated block re-derives the same way. */
+  connectors?: BotPreambleConnectors
   /** The bot's name the launch prompt states. */
   name: string
   /** Whether the launch gave the agent `block` (a fresh context, or one that rebuilds its prompt). */
@@ -40,6 +43,7 @@ export type BotLaunchedRules = {
 export type BotTurnRules = {
   block: string
   agent?: BotAgent
+  connectors?: BotPreambleConnectors
   /** The bot's name as of the latest turn, or the launch's. */
   name: string
   /** The key the agent holds, as far as Orca knows; null: unknown, so the next turn sends it. */
@@ -50,10 +54,11 @@ export type BotTurnRules = {
 }
 
 export function botLaunchedTurnRules(launch: BotLaunchedRules): BotTurnRules {
-  const { block, agent, name, delivered, recorded, rebuilt } = launch
+  const { block, agent, connectors, name, delivered, recorded, rebuilt } = launch
   return {
     block,
     ...(agent ? { agent } : {}),
+    ...(connectors ? { connectors } : {}),
     name,
     held: delivered ? botRulesKey(launch) : recorded,
     recorded,
