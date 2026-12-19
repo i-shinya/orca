@@ -28,7 +28,8 @@ import {
 } from './bot-turn-given'
 import { NO_BOT_CHAT_JOURNAL } from './bot-turn-rows'
 import { endBotTurnMemory } from './bot-turn-end-memory'
-import { botRulesBlock, readBotHomeFiles, type BotRulesOwner } from './bot-preamble'
+import { currentBotRules, readBotHomeFiles, type BotRulesOwner } from './bot-preamble'
+import type { BotPreambleConnectors } from './bot-preamble-connectors'
 import { botTurnFirstRunRules, carriesBotFirstRunRules } from './bot-turn-first-run'
 import type { BotHomeFilesystem } from './bot-home'
 import { type BotMemoryRecord, createBotMemoryRecord } from './bot-memory-record'
@@ -68,8 +69,11 @@ export function createBotTurnContext(
   ) => Promise<BotRecentChatsSection | null> = async () => null,
   /** Idle work for this chat and, outside automation runs, its owner-question reminders. */
   unansweredQuestionNote: BotTurnNoteRead = async () => null,
+  /** Current bot record, so a rename or (dis)connect also reaches an already-running chat. */
   currentBot: (botId: string) => BotRulesOwner | null = () => null,
-  turnEndWaitMs?: number
+  turnEndWaitMs?: number,
+  /** The bot record's connectors now, so a mid-session (dis)connect reaches running chats. */
+  currentBotConnectors: (botId: string) => BotPreambleConnectors | null = () => null
 ): BotTurnContext {
   const readTopics = (folder: string): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, folder)
   // Per session, in memory: after a host restart, `launched` says what the relaunched agent read.
@@ -107,13 +111,7 @@ export function createBotTurnContext(
   }
   /** Orca's Tools and Rules, under the bot's current name, go first, where they outrank memory. */
   const withOrcaRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null) => {
-    const bot = currentBot(entry.botId)
-    const { agent, block, name } = entry.orcaRules
-    const known = {
-      ...entry.orcaRules,
-      block: agent ? botRulesBlock(agent, bot) : block,
-      name: bot?.name ?? name
-    }
+    const known = currentBotRules(entry.orcaRules, entry.botId, currentBot, currentBotConnectors)
     return withBotRulesUpdate(known, held, plan, (orcaRules) => update(sessionId, { orcaRules }))
   }
   return {
