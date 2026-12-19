@@ -30,7 +30,11 @@ import { createBotOwnSkillsTurnSync } from './bot-own-skills-turn-sync'
 import type { BotTurnNotes } from './bot-turn-notes'
 import { botFirstRun } from './bot-first-run'
 import { botOwnSkillFolders } from './bot-own-skills'
-import { botTurnChatApps, createBotSessionInstructionsResolver } from './bot-session-instructions'
+import {
+  botPreambleConnectorsOf,
+  botTurnChatApps,
+  createBotSessionInstructionsResolver
+} from './bot-session-instructions'
 import { createBotSessionMentions } from './bot-session-mentions'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
@@ -184,6 +188,7 @@ export function botStructuredSessionWiring(
     deps.unansweredQuestionNote,
     (botId) => botById(botId) ?? null,
     undefined,
+    (botId) => botPreambleConnectorsOf(botById(botId)),
     botTurnChatApps(botById, deps.imessageBotId)
   )
   // The host's bots at install move their saved values out now, not when each next launches.
