@@ -7,6 +7,9 @@ import {
   type ChatAppSource
 } from '../../shared/connectors/chat-app-registry'
 import { botSessionPreamble, type BotRulesOwner } from './bot-preamble'
+import { botPreambleConnectors } from './bot-preamble-connectors'
+
+export { botPreambleConnectorsOf } from './bot-preamble-connectors'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import type { BotTurnContext } from './bot-turn-context'
 
@@ -104,6 +107,7 @@ export async function botSessionInstructions(
     (bot, files, agent, block) => {
       // Unlinking leaves an empty list, so a bot without one never had linked skills to replace.
       neverLinked = bot.skillProjects === undefined
+      const connectors = botPreambleConnectors(bot)
       context.launched(
         record.sessionId,
         bot.id,
@@ -113,6 +117,7 @@ export async function botSessionInstructions(
         {
           block,
           agent,
+          connectors,
           name: bot.name,
           delivered: rulesDelivered(record),
           recorded: record.instructionsKey ?? null,

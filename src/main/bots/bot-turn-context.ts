@@ -19,7 +19,7 @@ import type { BotTurnContext, BotFirstRun, Held } from './bot-turn-context-types
 import type { StructuredAgentSessionTurnContextPlan as TurnPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import {
   botLaunchedInstructions,
-  resolvedBotTurnRules,
+  resolvedBotTurnRulesFromLive,
   withBotRulesUpdate
 } from './bot-turn-rules-update'
 import {
@@ -70,7 +70,10 @@ export function createBotTurnContext(
   turnNote: BotTurnNoteRead = async () => null,
   currentBot: (botId: string) => BotRulesOwner | null = () => null,
   turnEndWaitMs?: number,
-  /** Current connected chat apps, so connection changes refresh an already-running chat on its next turn. */
+  /** Fork patch 1: the bot record's connectors now, so a mid-session (dis)connect reaches running
+   *  chats. Upstream's chat-app source shares this slot: an array result reads as chat apps. */
+  currentBotLive?: Parameters<typeof resolvedBotTurnRulesFromLive>[3],
+  /** Current connected chat apps, when the connectors source above is supplied as well. */
   currentBotChatApps?: (botId: string, agent: BotAgent) => readonly ChatAppSource[] | null
 ): BotTurnContext {
   const readTopics = (folder: string): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, folder)
@@ -111,10 +114,11 @@ export function createBotTurnContext(
   /** Orca's Tools and Rules, under the bot's current name and connected chat apps, go first. */
   const withOrcaRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null) =>
     withBotRulesUpdate(
-      resolvedBotTurnRules(
+      resolvedBotTurnRulesFromLive(
         entry.orcaRules,
         entry.botId,
         currentBot(entry.botId),
+        currentBotLive,
         currentBotChatApps
       ),
       held,

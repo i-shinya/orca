@@ -8,6 +8,11 @@ import { botConnectedChatApps, type ChatAppSource } from '../../shared/connector
 import type { StructuredAgentSessionTurnContextPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { botTurnFingerprint as fingerprint } from './bot-turn-memory-update'
 import { botRulesBlock, type BotRulesOwner } from './bot-preamble'
+import {
+  ALL_BOT_PREAMBLE_CONNECTORS,
+  botPreambleConnectors,
+  type BotPreambleConnectors
+} from './bot-preamble-connectors'
 
 // Bumped when stored keys stop vouching for contexts; v2: resumed Claude kept its first prompt.
 const KEY_VERSION = 'v2'
@@ -22,6 +27,8 @@ export type BotLaunchedRules = {
   block: string
   /** Session provider so dynamic host-setting and per-bot chat app rules refresh on later turns. */
   agent?: BotAgent
+  /** The bot record's connectors at launch, so its gated block re-derives the same way. */
+  connectors?: BotPreambleConnectors
   /** The bot's name the launch prompt states. */
   name: string
   /** Whether the launch gave the agent `block` (a fresh context, or one that rebuilds its prompt). */
@@ -35,6 +42,7 @@ export type BotLaunchedRules = {
 export type BotTurnRules = {
   block: string
   agent?: BotAgent
+  connectors?: BotPreambleConnectors
   /** The bot's name as of the latest turn, or the launch's. */
   name: string
   /** The key the agent holds, as far as Orca knows; null: unknown, so the next turn sends it. */
@@ -45,10 +53,11 @@ export type BotTurnRules = {
 }
 
 export function botLaunchedTurnRules(launch: BotLaunchedRules): BotTurnRules {
-  const { block, agent, name, delivered, recorded, rebuilt } = launch
+  const { block, agent, connectors, name, delivered, recorded, rebuilt } = launch
   return {
     block,
     ...(agent ? { agent } : {}),
+    ...(connectors ? { connectors } : {}),
     name,
     held: delivered ? botRulesKey(launch) : recorded,
     recorded,
@@ -61,20 +70,83 @@ export function botLaunchedInstructions(rules: BotTurnRules): { key: string; reb
   return { key: botRulesKey(rules), rebuilt: rules.rebuilt }
 }
 
-/** Refreshes a running chat's rules block and name from live bot and chat-app state. */
+/** A running chat's connectors re-derived: the record's now, else the launch's, else all. */
+function deriveBotConnectors(
+  rules: { connectors?: BotPreambleConnectors },
+  botId: string,
+  currentConnectors: ((botId: string) => BotPreambleConnectors | null) | undefined,
+  bot: BotRulesOwner | null
+): BotPreambleConnectors {
+  return (
+    currentConnectors?.(botId) ??
+    (bot ? botPreambleConnectors(bot) : null) ??
+    rules.connectors ??
+    ALL_BOT_PREAMBLE_CONNECTORS
+  )
+}
+
+/** The turn context's live source: the fork's connectors callback or upstream's chat-app source. */
+export type BotTurnLiveSource =
+  | ((botId: string) => BotPreambleConnectors | null)
+  | ((botId: string, agent: BotAgent) => readonly ChatAppSource[] | null)
+
+/** One live source slot shared by the fork's connectors callback and upstream's chat-app source:
+ *  an array result reads as chat apps, a connectors object as the connector gate. */
+export function resolvedBotTurnRulesFromLive(
+  orcaRules: BotTurnRules,
+  botId: string,
+  bot: BotRulesOwner | null,
+  currentBotLive: BotTurnLiveSource | undefined,
+  currentBotChatApps?: (botId: string, agent: BotAgent) => readonly ChatAppSource[] | null
+): BotTurnRules {
+  const chatApps = (id: string, agent: BotAgent): readonly ChatAppSource[] | null => {
+    const live = currentBotLive?.(id, agent)
+    return Array.isArray(live) ? live : currentBotChatApps ? currentBotChatApps(id, agent) : null
+  }
+  const connectors = (id: string): BotPreambleConnectors | null => {
+    const live = currentBotLive?.(id, 'claude')
+    return live && !Array.isArray(live) ? (live as BotPreambleConnectors) : null
+  }
+  return resolvedBotTurnRules(
+    orcaRules,
+    botId,
+    bot,
+    currentBotLive || currentBotChatApps ? chatApps : undefined,
+    currentBotLive ? connectors : undefined
+  )
+}
+
+/** Refreshes a running chat's rules block and name from live bot and chat-app state.
+ *  Fork patch 1 integrated here (no second mechanism): when a connectors source is supplied, the
+ *  block re-derives through the connector gate; otherwise upstream's chat-app re-derivation runs. */
 export function resolvedBotTurnRules(
   orcaRules: BotTurnRules,
   botId: string,
   bot: BotRulesOwner | null,
-  currentBotChatApps?: (botId: string, agent: BotAgent) => readonly ChatAppSource[] | null
+  currentBotChatApps?: (botId: string, agent: BotAgent) => readonly ChatAppSource[] | null,
+  currentBotConnectors?: (botId: string) => BotPreambleConnectors | null
 ): BotTurnRules {
   const { agent, block, name } = orcaRules
   const nextChatApps = currentBotChatApps && agent ? currentBotChatApps(botId, agent) : null
+  const gated = currentBotConnectors ? currentBotConnectors(botId) !== null : false
+  const effectiveConnectors = gated
+    ? deriveBotConnectors(orcaRules, botId, currentBotConnectors, bot)
+    : undefined
   const nextBlock =
-    agent && (nextChatApps !== null || bot !== null)
-      ? botRulesBlock(agent, bot, nextChatApps ?? (bot ? botConnectedChatApps(bot) : undefined))
+    agent && (nextChatApps !== null || bot !== null || gated)
+      ? botRulesBlock(
+          agent,
+          bot,
+          nextChatApps ?? (bot ? botConnectedChatApps(bot) : undefined),
+          effectiveConnectors
+        )
       : block
-  return { ...orcaRules, block: nextBlock, name: bot?.name ?? name }
+  return {
+    ...orcaRules,
+    block: nextBlock,
+    name: bot?.name ?? name,
+    ...(effectiveConnectors ? { connectors: effectiveConnectors } : {})
+  }
 }
 
 /** `plan` with the block put first when the agent may not hold it, or only its receipt owed when the
