@@ -79,7 +79,7 @@ export function renderBotBlockWithChatApps(
     cliAlias: string
     hasWakeConnection: boolean
     wokenLine: string
-    workLine: string
+    workLine: string | null
     slackLine: string
     afterSlackLines: readonly string[]
     slackLeaveThreadRule: string
@@ -97,7 +97,7 @@ export function renderBotBlockWithChatApps(
   }
   const identityLines = [
     ...(options.hasWakeConnection ? [options.wokenLine] : []),
-    options.workLine,
+    ...(options.workLine ? [options.workLine] : []),
     ...(hasSlack ? [options.slackLine] : []),
     ...extraLines,
     ...options.afterSlackLines
