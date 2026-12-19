@@ -684,6 +684,15 @@ jobs:
           # and macOS auto-update stays off (see FORK.md).
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      # A single-arch build writes its update manifest as latest-mac.yml
+      # whatever the arch; the publish step expects the arm64 leg's manifest
+      # under the arch-specific name, so give it that name here. The x64 leg
+      # ships latest-mac.yml itself, so the two never collide on merge.
+      - name: Name the arm64 update manifest for its channel
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: cp dist/latest-mac.yml dist/latest-arm64.yml
+
       - name: Upload release assets
         uses: actions/upload-artifact@v7
         with:
