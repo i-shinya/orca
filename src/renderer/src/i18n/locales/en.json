@@ -34366,6 +34366,10 @@
         "never": "Never",
         "title": "Mark items stale after"
       },
+      "unansweredQuestionReminder": {
+        "title": "Unanswered question reminder",
+        "detail": "Every fifth of your turns in its chat, Orca adds a note telling the bot to put a question you left unanswered on a Needs you item."
+      },
       "memoryFiles_one": "{{count}} file",
       "memoryFiles_other": "{{count}} files",
       "lookAroundShort": {
