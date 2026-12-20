@@ -280,6 +280,9 @@ export const BotSchema = lazyZodSchema(() =>
      *  Older hosts drop them. */
     codeWork: BotCodeWorkSchema.optional().catch(undefined),
     questions: BotQuestionsSchema.optional().catch(undefined),
+    /** Every fifth person turn of an owner chat, the note asking it to put a question its owner left
+     *  unanswered on a Needs you item; absent is on. Read as each turn is planned. Older hosts drop it. */
+    unansweredQuestionReminder: z.boolean().optional().catch(undefined),
     /** The newest item event its owner has seen in its Items tab; absent is none. Older hosts drop it. */
     itemsSeen: z.number().int().nonnegative().optional().catch(undefined),
     /** Activity's clear of the bot's items through this event: a Needs you item with no newer event, the owner's

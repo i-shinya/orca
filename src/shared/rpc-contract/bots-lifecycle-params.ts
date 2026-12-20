@@ -257,6 +257,7 @@ export const BotUpdate = lazyZodSchema(() =>
         offerAnswer: BotOfferAnswerUpdateSchema.optional(),
         itemsStale: BotItemsStaleSchema.optional(),
         ...BotWorkChoicesEditSchema.shape,
+        unansweredQuestionReminder: z.boolean().optional(),
         slackMirror: z.boolean().optional()
       })
       // Strict so a phone's unknown key fails the phone gate instead of being dropped.
