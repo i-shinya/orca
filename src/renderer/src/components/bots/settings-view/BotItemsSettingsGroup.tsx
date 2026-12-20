@@ -1,5 +1,6 @@
-// Bot settings: how long an untouched item waits before the Items tab moves it to Stale.
-import { Hourglass } from 'lucide-react'
+// Bot settings: the Items group — how long an untouched item waits before it moves to Stale, and
+// the unanswered-question reminder switch.
+import { Hourglass, MessageCircleQuestion } from 'lucide-react'
 import {
   Select,
   SelectContent,
@@ -8,6 +9,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import { Switch } from '@/components/ui/switch'
 import {
   BOT_ITEMS_STALE_CHOICES as CHOICES,
   type Bot,
@@ -28,7 +30,43 @@ export function BotItemsSettingsGroup({
   return (
     <SettingsInsetGroup title={t('bots.settingsView.items', 'Items')}>
       <BotItemsStaleRow bot={bot} update={update} />
+      <BotUnansweredQuestionReminderRow bot={bot} update={update} />
     </SettingsInsetGroup>
+  )
+}
+
+function BotUnansweredQuestionReminderRow({
+  bot,
+  update
+}: {
+  bot: Bot
+  update: (updates: BotUpdateParams['updates']) => Promise<Bot | null>
+}): React.JSX.Element {
+  const t = useTranslate()
+  const title = t(
+    'bots.settingsView.unansweredQuestionReminder.title',
+    'Unanswered question reminder'
+  )
+  return (
+    <SettingsInsetRow
+      icon={<MessageCircleQuestion />}
+      title={title}
+      detail={t(
+        'bots.settingsView.unansweredQuestionReminder.detail',
+        'Every fifth of your turns in its chat, Orca adds a note telling the bot to put a question you left unanswered on a Needs you item.'
+      )}
+      wrapDetail
+      end={
+        <Switch
+          size="compact"
+          checked={bot.unansweredQuestionReminder !== false}
+          onCheckedChange={(checked) => {
+            void update({ unansweredQuestionReminder: checked })
+          }}
+          aria-label={title}
+        />
+      }
+    />
   )
 }
 
