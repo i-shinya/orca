@@ -34,8 +34,9 @@ export type BotTurnNoteSources = {
     scope: BotActiveWorkScope,
     turn: BotActiveWorkTurn
   ) => Promise<BotActiveWorkSection>
-  /** The agent, for who typed a turn's message (`botMessageTypist`). */
-  bot: (botId: string) => Pick<Bot, 'shares'> | null
+  /** The agent, for who typed a turn's message (`botMessageTypist`), and whether its owner turned the
+   *  unanswered-question reminder off. */
+  bot: (botId: string) => Pick<Bot, 'shares' | 'unansweredQuestionReminder'> | null
   /** Routes idle items to the chat they belong to; undefined while the chat records can't say. */
   routeIdleItems: (
     botId: string,
@@ -108,15 +109,16 @@ export function createBotTurnNotes(sources: BotTurnNoteSources): BotTurnNotes {
       const cliCommand = botSessionCliCommand(sessionId)
       const automationRun = Boolean(message?.automationRun)
       const personTurn = Boolean(message && !message.from && !automationRun && !message.command)
-      const unanswered = scope.ownerAsks
-        ? botUnansweredQuestionNote(
-            personTurns,
-            sessionId,
-            personTurn,
-            recorded?.personTurns,
-            cliCommand
-          )
-        : null
+      const unanswered =
+        scope.ownerAsks && sources.bot(botId)?.unansweredQuestionReminder !== false
+          ? botUnansweredQuestionNote(
+              personTurns,
+              sessionId,
+              personTurn,
+              recorded?.personTurns,
+              cliCommand
+            )
+          : null
       const work = await activeWorkSlot(botId, audience, { agent, cliCommand })
       const needsYou =
         !automationRun && work?.needsYou && scope.ownerAsks
