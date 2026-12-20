@@ -1416,7 +1416,12 @@
         "repeat": "繰り返し",
         "after": "以降",
         "runAfter": "実行時刻",
-        "neverAnyTime": "まだ実行されていません。新規チャット後に初回が実行されます。"
+        "neverAnyTime": "まだ実行されていません。新規チャット後に初回が実行されます。",
+        "runsOn": "実行するエージェント",
+        "runsOnOwn": "この機能専用のエージェントとモデルを使います。ボットとは別に設定され、ボット側を後から変更しても、ここには反映されません。",
+        "runsOnBot": "ボットのエージェントとモデルを使います。チャットの実行時と同じものです。",
+        "runsOnBotChoice": "ボットのエージェント",
+        "runsOnOwnChoice": "専用のエージェント"
       },
       "notifyCouldNotFinishOnHostDescription": "オートメーションの実行またはワーカーが失敗したとき。{{host}} とペアリングされているスマートフォンにのみ通知されます。",
       "group": {
@@ -1467,6 +1472,11 @@
         "lastLooked": "前回の見回り",
         "whileRunning": "このコンピュータで Orca が起動している必要があります。",
         "looking": "見回り中…",
+        "runsOn": "実行するエージェント",
+        "runsOnOwn": "この機能専用のエージェントとモデルを使います。ボットとは別に設定され、ボット側を後から変更しても、ここには反映されません。",
+        "runsOnBot": "ボットのエージェントとモデルを使います。チャットの実行時と同じものです。",
+        "runsOnBotChoice": "ボットのエージェント",
+        "runsOnOwnChoice": "専用のエージェント",
         "suggestions_one": "{{count}} 件の提案"
       },
       "tools": {
@@ -34113,6 +34123,10 @@
         "days": "{{days}} 日",
         "never": "なし",
         "title": "項目を停滞とみなすまでの期間"
+      },
+      "unansweredQuestionReminder": {
+        "title": "未回答の質問のリマインダー",
+        "detail": "このボットとのチャットで5ターンごとに、あなたが答えていない質問を「要対応」項目に登録するよう、Orca がボットへのメモを追加します。"
       },
       "memoryFiles_one": "{{count}} ファイル",
       "memoryFiles_other": "{{count}} ファイル",
