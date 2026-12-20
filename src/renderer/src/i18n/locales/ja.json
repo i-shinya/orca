@@ -1417,11 +1417,11 @@
         "after": "以降",
         "runAfter": "実行時刻",
         "neverAnyTime": "まだ実行されていません。新規チャット後に初回が実行されます。",
-        "runsOn": "実行するエージェント",
-        "runsOnOwn": "この機能専用のエージェントとモデルを使います。ボットとは別に設定され、ボット側を後から変更しても、ここには反映されません。",
-        "runsOnBot": "ボットのエージェントとモデルを使います。チャットの実行時と同じものです。",
-        "runsOnBotChoice": "ボットのエージェント",
-        "runsOnOwnChoice": "専用のエージェント"
+        "runsOn": "実行する Agent",
+        "runsOnOwn": "この機能専用の Agent とモデルを使います。ボットとは別に設定され、ボット側を後から変更しても、ここには反映されません。",
+        "runsOnBot": "ボットの Agent とモデルを使います。チャットの実行時と同じものです。",
+        "runsOnBotChoice": "ボットの Agent",
+        "runsOnOwnChoice": "専用の Agent"
       },
       "notifyCouldNotFinishOnHostDescription": "オートメーションの実行またはワーカーが失敗したとき。{{host}} とペアリングされているスマートフォンにのみ通知されます。",
       "group": {
@@ -1472,11 +1472,11 @@
         "lastLooked": "前回の見回り",
         "whileRunning": "このコンピュータで Orca が起動している必要があります。",
         "looking": "見回り中…",
-        "runsOn": "実行するエージェント",
-        "runsOnOwn": "この機能専用のエージェントとモデルを使います。ボットとは別に設定され、ボット側を後から変更しても、ここには反映されません。",
-        "runsOnBot": "ボットのエージェントとモデルを使います。チャットの実行時と同じものです。",
-        "runsOnBotChoice": "ボットのエージェント",
-        "runsOnOwnChoice": "専用のエージェント",
+        "runsOn": "実行する Agent",
+        "runsOnOwn": "この機能専用の Agent とモデルを使います。ボットとは別に設定され、ボット側を後から変更しても、ここには反映されません。",
+        "runsOnBot": "ボットの Agent とモデルを使います。チャットの実行時と同じものです。",
+        "runsOnBotChoice": "ボットの Agent",
+        "runsOnOwnChoice": "専用の Agent",
         "suggestions_one": "{{count}} 件の提案"
       },
       "tools": {
