@@ -68,11 +68,17 @@ Rules:
 
 ### Temporary patches
 
-None at present. Policy: a temporary patch is an upstream change cherry-picked
+Policy: a temporary patch is an upstream change cherry-picked
 ahead of its release (for example an unreleased upstream pull request). It is
 listed here, marked as temporary, and dropped as soon as the change ships in an
 upstream release. Cherry-picking is done manually, case by case; it is not
 automated.
+
+- **Idle reminder deduplication (upstream PR #73990).** Idle reminders are
+  deferred by a grace period and deduplicated by item working state: an item
+  whose state has not changed since its last reminder is not nudged again, and
+  a write invalidates only the reminders for the items it touched. Drop this
+  patch when upstream ships it.
 
 ## Update feed repointing
 
