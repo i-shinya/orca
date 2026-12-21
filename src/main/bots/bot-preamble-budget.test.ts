@@ -12,7 +12,9 @@ import {
   BOT_ITEM_QUESTION_ORIGIN_CARD_ENABLED,
   installBotItemSlackQuestionCardsReader
 } from './bot-item-question-origin-card'
+import { BOT_MEMORY_SOURCE_SEPARATOR } from '../../shared/bot-memory-lines'
 import { botRulesBlock, buildBotPreamble } from './bot-preamble'
+import { quotedBotMemory } from './bot-memory-delivery'
 import { withTeamSharingOn } from './team-share/team-sharing-switch.test-fixture'
 
 // Trim before raising: static core stays at or under 11,000 chars (~2.75k tokens) per agent,
@@ -165,6 +167,17 @@ describe('bot preamble size, placement and safety budget', () => {
       expect(unconnectedFull).toContain('`google-setup`')
       expect(unconnectedFull).toContain('fix attempt <k> of 2')
     }
+  })
+
+  it('renders delivered memory without source marks while the stored line keeps its mark', () => {
+    const memory = '- 2026-12-05 deploy freeze · from: Webhook, example'
+    const quoted = quotedBotMemory(memory)
+    expect(quoted).not.toContain(BOT_MEMORY_SOURCE_SEPARATOR)
+    expect(quoted).toContain('- 2026-12-05 deploy freeze')
+    expect(memory).toContain(BOT_MEMORY_SOURCE_SEPARATOR)
+    const full = buildBotPreamble({ name: 'Example bot', agent: 'claude', soul: '', memory })
+    expect(full).not.toContain(BOT_MEMORY_SOURCE_SEPARATOR)
+    expect(full).toContain('- 2026-12-05 deploy freeze')
   })
 
   it('stays within budget and refreshes cached rules when Slack question cards are enabled', () => {
