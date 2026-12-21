@@ -219,9 +219,14 @@ either way.
   release on the current upstream base has no macOS assets, the next
   scheduled run builds the next sequence number on that base instead of
   skipping, and keeps doing so until a complete release lands (or upstream
-  moves the base). Published tags are still never re-created; completion
-  always arrives as a new sequence number, never as assets added to an
-  existing tag.
+  moves the base). A complete release satisfies the skip only when it was
+  built from the current `fork/patches` tip, checked via the release's
+  `target_commitish`; fork-side commits merged after that release make the
+  next scheduled run build the next sequence number on the same base, so
+  fork changes ship on the schedule instead of waiting for upstream to
+  move. Published tags are still never re-created; completion always
+  arrives as a new sequence number, never as assets added to an existing
+  tag.
 - A companion workflow (`Fork Release Retry`,
   `.github/workflows/fork-release-retry.yml`) watches for failed Fork Release
   runs. GitHub's macOS arm64 runners are capacity-constrained, so a job can
