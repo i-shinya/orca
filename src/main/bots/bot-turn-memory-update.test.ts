@@ -26,6 +26,33 @@ it('counts the MEMORY.md lines the agent was never given, not the facts pushed p
   )
 })
 
+it('delivers added and removed facts without their source marks, keeping the known record in file form', () => {
+  const before = '- 2026-11-09 old fact · from: Webhook, example\n- 2026-11-09 kept fact'
+  const had = botMemoryKnown(null, before)
+  expect(had).toBe(before)
+  const after = '- 2026-11-09 kept fact\n- 2026-11-09 new fact · from: Webhook, example'
+  const notice = botMemoryUpdateText(had, after) ?? ''
+  expect(notice).toBe(
+    `${header}\nAdded:\n<<<\n- 2026-11-09 new fact\n>>>\nRemoved:\n<<<\n- 2026-11-09 old fact\n>>>`
+  )
+  expect(notice).not.toContain('· from:')
+})
+
+it('delivers the full memory without source marks when the previous copy is unknown', () => {
+  const notice = botMemoryUpdateText(null, '- 2026-11-09 shipped · from: Webhook, example') ?? ''
+  expect(notice).not.toContain('· from:')
+  expect(notice).toContain('- 2026-11-09 shipped')
+})
+
+it('does not redeliver when only the source mark differs, and still redelivers on a text change', () => {
+  const had = botMemoryKnown(null, '- 2026-11-09 same fact · from: Webhook, example')
+  expect(botMemoryUpdateText(had, '- 2026-11-09 same fact · from: Another source')).toBeNull()
+  expect(botMemoryUpdateText(had, '- 2026-11-09 same fact')).toBeNull()
+  expect(
+    botMemoryUpdateText(had, '- 2026-11-09 changed fact · from: Webhook, example')
+  ).not.toBeNull()
+})
+
 it('writes a diff notice with its not-loaded line that Antigravity transcripts still read as Orca context', () => {
   const long = memory(201)
   const notice = botMemoryUpdateText(botMemoryKnown(null, long), `${added}\n${long}`) ?? ''
