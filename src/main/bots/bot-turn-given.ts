@@ -14,19 +14,12 @@ import {
 import type { BotTurnSkills } from './bot-turn-linked-skills'
 import type { BotTurnMemorySnapshot } from './bot-turn-memory-receipt'
 import type { BotHomeFiles } from './bot-preamble'
-import type { BotTurnNote } from './bot-active-work'
 import type { Held } from './bot-turn-context-types'
 import {
   botLaunchedTurnRules,
   type BotLaunchedRules,
   type BotTurnRules
 } from './bot-turn-rules-update'
-
-/** The bot-context keys a turn note contributes, recorded when the note is taken as given. */
-export const noteContextKeys = (note: BotTurnNote | null) => ({
-  ...(note?.idleKey ? { idleItems: note.idleKey } : {}),
-  ...(note?.turns ? { personTurns: note.turns } : {})
-})
 
 /** Null: the agent's copy is unknown, so the next turn sends the file. */
 export type BotTurnGiven = BotTurnSkills & {
@@ -67,8 +60,6 @@ export type BotTurnGiven = BotTurnSkills & {
   turnActive: boolean
   /** Orca's Tools and Rules: the host's now, and what the agent holds. */
   orcaRules: BotTurnRules
-  /** The provider conversation the agent carries on; null: unknown or fresh. */
-  thread: string | null
 }
 
 /** What a launch gave its agent: the files when `delivered`, memory/ as the session's agent last saw
@@ -88,15 +79,8 @@ export function launchedBotTurnGiven(launch: {
   resumed: boolean
   /** Persisted keys from the session record for resumes across host restart. */
   recordedKeys?: AgentSessionBotContextKeys
-  /** The provider conversation it resumes; another one than `prior`'s has seen none of the files. */
-  thread?: string | null
 }): BotTurnGiven {
-  const { files, delivered, prior, recordedKeys } = launch
-  const thread = launch.thread ?? null
-  // A resume of another conversation (a Claude cursor move stays in one) has seen none of it.
-  const otherThread =
-    thread !== null && prior !== undefined && prior.thread !== null && prior.thread !== thread
-  const resumed = launch.resumed && !otherThread
+  const { files, delivered, prior, resumed, recordedKeys } = launch
   const launchedHomeKeys = { soul: fingerprint(files.soul), memory: fingerprint(files.memory) }
   // A rewind wipes the record's rules receipt; ignore in-memory `prior` from before the rewind.
   const rewound =
@@ -139,8 +123,7 @@ export function launchedBotTurnGiven(launch: {
     skillsNow: null,
     skills: fingerprint(null),
     skillProjects: launch.skillProjects,
-    orcaRules: botLaunchedTurnRules(launch.orcaRules),
-    thread
+    orcaRules: botLaunchedTurnRules(launch.orcaRules)
   }
 }
 

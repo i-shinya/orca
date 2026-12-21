@@ -410,8 +410,7 @@ describe('stale bot.agent and connector link.agent fixes', () => {
       true,
       expect.objectContaining({ delivered: true }),
       false,
-      undefined,
-      null
+      undefined
     )
   })
 
