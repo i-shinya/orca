@@ -1,5 +1,4 @@
 // A running bot chat hears of outside memory changes and receipts its own committed writes.
-import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import {
   type BotMemoryTopics,
   botTurnFingerprint as fingerprint,
@@ -15,7 +14,13 @@ import {
   NO_BOT_TURN_LINKED_SKILLS,
   relinkedSkills
 } from './bot-turn-linked-skills'
-import type { BotTurnContext, BotFirstRun, Held } from './bot-turn-context-types'
+import type {
+  BotTurnContext,
+  BotFirstRun,
+  BotTurnRecentChats,
+  BotTurnWorkNote,
+  Held
+} from './bot-turn-context-types'
 import type { StructuredAgentSessionTurnContextPlan as TurnPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import {
   botLaunchedInstructions,
@@ -46,7 +51,6 @@ export { BOT_MEMORY_UPDATED_NOTE } from '../../shared/bots/bot-memory-updated-no
 export type { BotTurnContext, BotFirstRun } from './bot-turn-context-types'
 
 const NO_FIRST_RUN: BotFirstRun = { active: () => false, turnReplied: () => null }
-
 export function createBotTurnContext(
   fs: Pick<BotHomeFilesystem, 'readText' | 'replaceText' | 'writeText'> &
     Partial<Pick<BotHomeFilesystem, 'listNames' | 'statFile' | 'makeDirectory' | 'fileMissing'>>,
@@ -55,10 +59,7 @@ export function createBotTurnContext(
   /** Any conversation's rows, so a turn end hears of outside turns still running beside it. */
   chats = NO_BOT_CHAT_JOURNAL,
   /** Which worker a turn's conversation handed its code work to. */
-  workNote: (
-    sessionId: string,
-    message: AgentJournalMessageItem
-  ) => Promise<string | null> = async () => null,
+  workNote: BotTurnWorkNote = async () => null,
   /** Each bot's MEMORY.md as Orca last recorded it, which Forget also updates. */
   record: Pick<
     BotMemoryRecord,
@@ -127,7 +128,17 @@ export function createBotTurnContext(
       (orcaRules) => update(sessionId, { orcaRules })
     )
   return {
-    launched: (sessionId, botId, folder, files, delivered, orcaRules, resumed, recordedKeys) => {
+    launched: (
+      sessionId,
+      botId,
+      folder,
+      files,
+      delivered,
+      orcaRules,
+      resumed,
+      recordedKeys,
+      thread = null
+    ) => {
       if (!resumed) {
         turnEnd.clear(sessionId)
         firstRunEnd.clear(sessionId)
@@ -148,7 +159,8 @@ export function createBotTurnContext(
           orcaRules,
           prior: given.get(sessionId),
           resumed,
-          recordedKeys
+          recordedKeys,
+          thread
         })
       )
       // A resumed conversation keeps the memory/ it saw, so its first turn tells what changed since.
