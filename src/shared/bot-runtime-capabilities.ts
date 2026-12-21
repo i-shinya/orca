@@ -173,6 +173,19 @@ export const BOTS_PROJECT_BINDING_RUNTIME_CAPABILITY = 'bots.project-binding.v1'
 // so clients enable the time picker only where this is advertised.
 export const BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY = 'bots.tidy-up-time.v1' as const
 
+// Host takes `agent`/`launch` on `bots.update` `tidyUp` (tidy-up's own run override); an older host's strict
+// update refuses them, so clients enable the run controls only where this is advertised.
+export const BOTS_TIDY_UP_RUN_RUNTIME_CAPABILITY = 'bots.tidy-up-run.v1' as const
+
+// Host takes `agent`/`launch` on `bots.update` `lookAround` (look-around's own run override); an older host's
+// strict update refuses them, so clients enable the run controls only where this is advertised.
+export const BOTS_LOOK_AROUND_RUN_RUNTIME_CAPABILITY = 'bots.look-around-run.v1' as const
+
+// Host takes `unansweredQuestionReminder` on `bots.update`; an older host's strict update refuses it,
+// so clients enable the reminder switch only where this is advertised.
+export const BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY =
+  'bots.unanswered-question-reminder.v1' as const
+
 export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_GROUPS_RUNTIME_CAPABILITY,
   BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY,
@@ -217,5 +230,8 @@ export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_ITEM_MARK_PRUNE_RUNTIME_CAPABILITY,
   BOTS_ITEM_CLEAR_CURSOR_RUNTIME_CAPABILITY,
   BOTS_PROJECT_BINDING_RUNTIME_CAPABILITY,
-  BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY
+  BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY,
+  BOTS_TIDY_UP_RUN_RUNTIME_CAPABILITY,
+  BOTS_LOOK_AROUND_RUN_RUNTIME_CAPABILITY,
+  BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY
 ] as const
