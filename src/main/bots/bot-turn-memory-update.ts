@@ -17,7 +17,7 @@ import {
 } from '../../shared/bot-memory-lines'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import type { BotHomeFilesystem } from './bot-home'
-import { quotedBotMemory } from './bot-preamble'
+import { botMemoryForDelivery, quotedBotMemory } from './bot-memory-delivery'
 
 /** Bounds on the topic files read each turn and on what is said of them. */
 export const BOT_MEMORY_TOPICS = {
@@ -124,8 +124,12 @@ export function botMemoryUpdateText(had: string | null, now: string | null): str
     return `${COPY.memory}\n\n${quotedBotMemory(current)}`
   }
   const unknown = omitted > 0 ? unknownBotMemoryLineCount(current, botMemoryKnown(had, current)) : 0
+  const delivered: BotMemoryChange = {
+    added: told.added.map((entry) => ({ ...entry, line: botMemoryForDelivery(entry.line) })),
+    removed: told.removed.map((entry) => ({ ...entry, line: botMemoryForDelivery(entry.line) }))
+  }
   return [
-    `${COPY.memoryChange}\n${changeBlock(told)}`,
+    `${COPY.memoryChange}\n${changeBlock(delivered)}`,
     ...(unknown > 0 ? [botMemoryOmittedNote(unknown)] : [])
   ].join('\n\n')
 }
