@@ -18,6 +18,8 @@ import {
 import { BOT_ITEM_DEFAULT_STALE_DAYS } from '../../../../../shared/bots/bot-items'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { SettingsInsetRow } from './BotSettingsRows'
+import { useBotHostHas } from '@/lib/bot-host-status'
+import { BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 
 export function BotItemsSettingsGroup({
   bot,
@@ -42,6 +44,10 @@ function BotUnansweredQuestionReminderRow({
   update: (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 }): React.JSX.Element {
   const t = useTranslate()
+  const supportsReminder = useBotHostHas(
+    bot.hostId,
+    BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY
+  )
   const title = t(
     'bots.settingsView.unansweredQuestionReminder.title',
     'Unanswered question reminder'
@@ -58,6 +64,7 @@ function BotUnansweredQuestionReminderRow({
       end={
         <Switch
           size="compact"
+          disabled={!supportsReminder}
           checked={bot.unansweredQuestionReminder !== false}
           onCheckedChange={(checked) => {
             void update({ unansweredQuestionReminder: checked })

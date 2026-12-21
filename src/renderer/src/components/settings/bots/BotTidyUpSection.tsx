@@ -13,7 +13,10 @@ import {
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostHas } from '@/lib/bot-host-status'
-import { BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
+import {
+  BOTS_TIDY_UP_RUN_RUNTIME_CAPABILITY,
+  BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY
+} from '../../../../../shared/bot-runtime-capabilities'
 import { tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
 import {
   botTidyUp,
@@ -51,6 +54,7 @@ export function BotTidyUpSection({
   const t = useTranslate()
   const setting = botTidyUp(bot)
   const supportsTime = useBotHostHas(bot.hostId, BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY)
+  const supportsRun = useBotHostHas(bot.hostId, BOTS_TIDY_UP_RUN_RUNTIME_CAPABILITY)
   const { view, tidyNow, undo } = useBotTidyUp(bot)
   const [reviewing, setReviewing] = useState(false)
   // Only the changed field, so quick edits never undo each other.
@@ -182,6 +186,7 @@ export function BotTidyUpSection({
             control={
               <Select
                 value={ownRun ? 'own' : 'bot'}
+                disabled={!supportsRun}
                 onValueChange={(value) => {
                   if (value === 'own' && !ownRun) {
                     change({ agent: bot.agent, launch: bot.launch ?? null })
@@ -217,6 +222,7 @@ export function BotTidyUpSection({
               defaultModelHint={defaultModelHint}
               withPermission={false}
               variant="switcher"
+              disabled={!supportsRun}
               onChange={(setup) => setRunSetup(setup)}
             />
           ) : null}
