@@ -272,6 +272,23 @@ build up to base `v1.4.30900` and silently blocked all future updates. This
 is a one-time correction of a not-yet-used release, not a precedent: the
 immutability rule above applies to every release from `v1.4.30901` onward.
 
+## Capability gating
+
+- New features that add fields to host (orcad) RPCs, or other settings a
+  host persists - anything the UI sends to a host that may still run an
+  older build - must follow upstream's capability pattern: the host
+  advertises a runtime capability for the feature, and the UI offers the
+  control only when the connected host advertises it (see
+  `bot-runtime-capabilities` / `useBotHostHas`, and upstream's gated
+  fields such as `avatarColor`). A control that a newer app can show but
+  an older host rejects is a defect: host daemons update lazily (an
+  update is deferred while chats are running), so version skew between
+  the app and a host is a normal state, not an edge case. (Learned
+  2026-12-21: the fork's `unansweredQuestionReminder` toggle and the
+  tidy-up / look-around "Runs on" overrides shipped without capabilities
+  and failed to save against a 1.4.31202 host, surfacing only a generic
+  error.)
+
 ## Completion conditions
 
 - A feature or fix is complete only after the built artifact itself has been
@@ -279,6 +296,11 @@ immutability rule above applies to every release from `v1.4.30901` onward.
   answering the new command instead of `Unknown command`), on top of the
   usual tests, typecheck, and lint. Unit tests that bypass the built
   artifact's entry path do not count as this check.
+- A feature that adds host-facing fields is complete only when its
+  capability gating is in place (see "Capability gating" above) and the
+  built app has been checked against a host that does not advertise the
+  capability: the control must be absent or disabled there, never a
+  save-time error.
 
 ## Commit conventions
 
