@@ -22,7 +22,7 @@ afterEach(() => {
   }
 })
 
-async function launchOptions(version: string | null) {
+async function launchOptions(version: string | null, instructions: string | null = null) {
   const cliFlags = createClaudeCliFlagSupport({
     probe: async () => version,
     keyOf: async () => '/usr/bin/claude\n1\n/repo',
@@ -44,8 +44,21 @@ async function launchOptions(version: string | null) {
       }
     }
   )
-  return claudeBotSessionOptions({ instructions: async () => null }, [], tools, flags)
+  return claudeBotSessionOptions({ instructions: async () => instructions }, [], tools, flags)
 }
+
+it('excludes dynamic system-prompt sections when appending bot instructions so bots share prefix cache', async () => {
+  const botOptions = await launchOptions('2.1.330', 'static bot preamble')
+  expect(botOptions.systemPrompt).toEqual({
+    type: 'preset',
+    preset: 'claude_code',
+    append: 'static bot preamble',
+    excludeDynamicSections: true
+  })
+
+  const nonBotOptions = await launchOptions('2.1.330', null)
+  expect(nonBotOptions.systemPrompt).toBeUndefined()
+})
 
 // On argv the servers' env and headers sit on Claude's command line for any local user to read.
 it.each([
