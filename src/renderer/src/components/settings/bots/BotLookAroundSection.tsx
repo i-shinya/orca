@@ -27,6 +27,8 @@ import {
   type UpNextState
 } from '../../../../../shared/bots/bot-look-around'
 import { runOverrideAgent } from '../../../../../shared/bots/bot-run-override'
+import { useBotHostHas } from '@/lib/bot-host-status'
+import { BOTS_LOOK_AROUND_RUN_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import { BotAgentLaunchPicker, type BotAgentSetup } from '@/components/bots/BotAgentLaunchPicker'
 import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
 import { useBotSettingsModel } from './use-bot-settings-model'
@@ -80,6 +82,7 @@ export function BotLookAroundSection({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const setting = botLookAround(bot)
+  const supportsRun = useBotHostHas(bot.hostId, BOTS_LOOK_AROUND_RUN_RUNTIME_CAPABILITY)
   const { upNext } = useBotActivity(bot)
   const [focus, setFocus] = useState(setting.focus)
   const [savedFocus, setSavedFocus] = useState(setting.focus)
@@ -194,6 +197,7 @@ export function BotLookAroundSection({
             control={
               <Select
                 value={ownRun ? 'own' : 'bot'}
+                disabled={!supportsRun}
                 onValueChange={(value) => {
                   if (value === 'own' && !ownRun) {
                     change({ agent: bot.agent, launch: bot.launch ?? null })
@@ -229,6 +233,7 @@ export function BotLookAroundSection({
               defaultModelHint={defaultModelHint}
               withPermission={false}
               variant="switcher"
+              disabled={!supportsRun}
               onChange={(setup) => setRunSetup(setup)}
             />
           ) : null}
