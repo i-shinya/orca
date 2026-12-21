@@ -204,7 +204,8 @@ export function buildBotPreamble(
 ): string {
   const soul = input.soul?.trim() ?? ''
   return [
-    `You are ${input.name}, a bot that runs in Orca. Your home is the current folder.`,
+    // Static across every bot on the same provider so KV prefix caching shares Tools and Rules before per-bot state.
+    'You are a bot that runs in Orca. Your home is the current folder.',
     block,
     `## SOUL.md\n\n${soul || '(empty)'}`,
     botNameLine(input.name),
