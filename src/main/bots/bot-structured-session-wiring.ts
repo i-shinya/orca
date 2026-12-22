@@ -30,11 +30,9 @@ import { createBotOwnSkillsTurnSync } from './bot-own-skills-turn-sync'
 import type { BotTurnNotes } from './bot-turn-notes'
 import { botFirstRun } from './bot-first-run'
 import { botOwnSkillFolders } from './bot-own-skills'
-import {
-  botPreambleConnectorsOf,
-  botTurnChatApps,
-  createBotSessionInstructionsResolver
-} from './bot-session-instructions'
+import { botTurnChatApps, createBotSessionInstructionsResolver } from './bot-session-instructions'
+import { botPreambleConnectorsOf } from './bot-preamble-connectors'
+import { automationMemoryCap, botReadOnlySession } from './bot-automation-session'
 import { createBotSessionMentions } from './bot-session-mentions'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
@@ -126,12 +124,7 @@ export function botStructuredSessionWiring(
   const botById = (botId: string) => lookup.byId(botId)
   const botOfRecord = (r: Pick<AgentSessionRecord, 'location'>) =>
     lookup.byHome(r.location.workspaceId)
-  const readOnlySession = (id: string): 'look-around' | 'reply-only' | null =>
-    deps.lookAround.botOfLook(id) !== null
-      ? 'look-around'
-      : deps.lookAround.botOfTidyUp(id) !== null
-        ? 'reply-only'
-        : null
+  const readOnlySession = (id: string) => botReadOnlySession(deps.lookAround, id)
   const ownSkills = createBotOwnSkillsTurnSync({
     botById,
     botOfRecord,
@@ -216,9 +209,10 @@ export function botStructuredSessionWiring(
   const mentions = createBotSessionMentions({ botById, ...deps })
   const baseInstructions = createBotSessionInstructionsResolver(turnContext, deps.imessageBotId)
   return {
-    resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
+    resolveSessionInstructions: async (record, launchDirectory, linkedSkills, each) => {
       const bot = ownSkills.noteSession(record)
-      const base = await baseInstructions(bot, record, launchDirectory, linkedSkills, eachStart)
+      const cap = await automationMemoryCap(deps.lookAround, record.sessionId)
+      const base = await baseInstructions(bot, record, launchDirectory, linkedSkills, each, cap)
       return appendBotBoundProjectInstructions(base, bot, deps.store())
     },
     resolveSessionEnv: (record, launch) =>
