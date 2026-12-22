@@ -149,6 +149,8 @@ export function buildBotPreamble(
     chatApps?: readonly ChatAppSource[]
     /** Fork patch 1: an explicit connector gate, when the caller renders for one bot's record. */
     connectors?: BotPreambleConnectors
+    /** Lines of MEMORY.md to load; the default loads the whole index allowance. */
+    memoryCap?: number
   },
   block = botRulesBlock(input.agent, null, input.chatApps, input.connectors)
 ): string {
@@ -159,7 +161,7 @@ export function buildBotPreamble(
     block,
     `## SOUL.md\n\n${soul || '(empty)'}`,
     botNameLine(input.name),
-    `## MEMORY.md\n\n${quotedBotMemory(input.memory)}`
+    `## MEMORY.md\n\n${quotedBotMemory(input.memory, input.memoryCap)}`
   ].join('\n\n')
 }
 
@@ -296,12 +298,13 @@ export async function readBotPreamble(
   fs: Pick<BotHomeFilesystem, 'readText'>,
   bot: BotRulesOwner & Pick<Bot, 'agent'> & { chatApps?: readonly ChatAppSource[] },
   folder: string,
-  onRead?: (files: BotHomeFiles, block: string) => void
+  onRead?: (files: BotHomeFiles, block: string) => void,
+  memoryCap?: number
 ): Promise<string> {
   const files = await readBotHomeFiles(fs, folder)
   const block = botRulesBlock(bot.agent, bot, bot.chatApps)
   onRead?.(files, block)
-  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files }, block)
+  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files, memoryCap }, block)
 }
 
 /** The preamble for a session in a bot's home workspace, read from the folder it runs in; null elsewhere. */
@@ -317,6 +320,8 @@ export async function botSessionPreamble<
     provider?: string
     /** Connected iMessage bot id on this host, if paired. */
     imessageBotId?: string | null
+    /** Lines of MEMORY.md to load; unset loads the whole index allowance. */
+    memoryCap?: number
   },
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
   /** `agent` is the one the preamble was rendered for. */
@@ -330,7 +335,11 @@ export async function botSessionPreamble<
   }
   const agent = botSessionAgent(bot.agent, session.provider)
   const chatApps = botConnectedChatApps(bot, { imessageBotId: session.imessageBotId })
-  return readBotPreamble(fs, { ...bot, agent, chatApps }, session.launchDirectory, (files, block) =>
-    onRead?.(bot, files, agent, block)
+  return readBotPreamble(
+    fs,
+    { ...bot, agent, chatApps },
+    session.launchDirectory,
+    (files, block) => onRead?.(bot, files, agent, block),
+    session.memoryCap
   )
 }
