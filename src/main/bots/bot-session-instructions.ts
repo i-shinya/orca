@@ -44,6 +44,8 @@ type BotSessionLaunch = Pick<
   instructionsEachStart: boolean
   /** Connected iMessage bot id on this host, if paired. */
   imessageBotId?: string | null
+  /** Lines of MEMORY.md to load; unset loads the whole index allowance. */
+  memoryCap?: number
 }
 
 /** Binds turn context and live iMessage pairing so session launch wiring stays one call. */
@@ -57,15 +59,16 @@ export function createBotSessionInstructionsResolver(
           Partial<Pick<Bot, 'skillProjects'>> &
           BotRulesOwner)
       | null,
-    record: Omit<BotSessionLaunch, 'instructionsEachStart' | 'imessageBotId'>,
+    record: Omit<BotSessionLaunch, 'instructionsEachStart' | 'imessageBotId' | 'memoryCap'>,
     launchDirectory: string,
     linkedSkills: string | null = null,
-    instructionsEachStart = false
+    instructionsEachStart = false,
+    memoryCap?: number
   ): Promise<string | null> =>
     botSessionInstructions(
       context,
       bot ? [bot] : [],
-      { ...record, instructionsEachStart, imessageBotId: imessageBotId?.() ?? null },
+      { ...record, instructionsEachStart, imessageBotId: imessageBotId?.() ?? null, memoryCap },
       launchDirectory,
       linkedSkills
     )
@@ -103,7 +106,8 @@ export async function botSessionInstructions(
       launchDirectory,
       provider: record.provider,
       imessageBotId: record.imessageBotId,
-      location: record.location
+      location: record.location,
+      memoryCap: record.memoryCap
     },
     fs,
     (bot, files, agent, block, cliCommand) => {
