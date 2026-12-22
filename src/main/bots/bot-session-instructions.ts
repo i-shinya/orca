@@ -36,6 +36,8 @@ type BotSessionLaunch = Pick<
   providerHandleChain: readonly unknown[]
   /** See `StructuredAgentDefinition.instructionsEachStart`. */
   instructionsEachStart: boolean
+  /** Lines of MEMORY.md to load; unset loads the whole index allowance. */
+  memoryCap?: number
 }
 
 /** A bot session's preamble, read from the folder it runs in, recorded as what its agent has. */
@@ -57,7 +59,8 @@ export async function botSessionInstructions(
       sessionId: record.sessionId,
       workspaceId: record.location.workspaceId,
       launchDirectory,
-      provider: record.provider
+      provider: record.provider,
+      memoryCap: record.memoryCap
     },
     fs,
     (bot, files, agent, block) => {

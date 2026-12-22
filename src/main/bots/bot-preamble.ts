@@ -179,6 +179,8 @@ export function buildBotPreamble(
     soul: string | null
     memory: string | null
     connectors?: BotPreambleConnectors
+    /** Lines of MEMORY.md to load; the default loads the whole index allowance. */
+    memoryCap?: number
   },
   block = botRulesBlock(input.agent, null, input.connectors)
 ): string {
@@ -189,7 +191,7 @@ export function buildBotPreamble(
     block,
     `## SOUL.md\n\n${soul || '(empty)'}`,
     botNameLine(input.name),
-    `## MEMORY.md\n\n${quotedBotMemory(input.memory)}`
+    `## MEMORY.md\n\n${quotedBotMemory(input.memory, input.memoryCap)}`
   ].join('\n\n')
 }
 
@@ -303,12 +305,13 @@ export async function readBotPreamble(
   fs: Pick<BotHomeFilesystem, 'readText'>,
   bot: BotRulesOwner & Pick<Bot, 'agent'>,
   folder: string,
-  onRead?: (files: BotHomeFiles, block: string) => void
+  onRead?: (files: BotHomeFiles, block: string) => void,
+  memoryCap?: number
 ): Promise<string> {
   const files = await readBotHomeFiles(fs, folder)
   const block = botRulesBlock(bot.agent, bot, botPreambleConnectors(bot))
   onRead?.(files, block)
-  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files }, block)
+  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files, memoryCap }, block)
 }
 
 /** The preamble for a session in a bot's home workspace, read from the folder it runs in; null elsewhere. */
@@ -322,6 +325,8 @@ export async function botSessionPreamble<
     launchDirectory: string
     /** The agent the session started on: its workers start on it too. */
     provider?: string
+    /** Lines of MEMORY.md to load; unset loads the whole index allowance. */
+    memoryCap?: number
   },
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
   /** `agent` is the one the preamble was rendered for. */
@@ -334,7 +339,11 @@ export async function botSessionPreamble<
     return null
   }
   const agent = botSessionAgent(bot.agent, session.provider)
-  return readBotPreamble(fs, { ...bot, agent }, session.launchDirectory, (files, block) =>
-    onRead?.(bot, files, agent, block)
+  return readBotPreamble(
+    fs,
+    { ...bot, agent },
+    session.launchDirectory,
+    (files, block) => onRead?.(bot, files, agent, block),
+    session.memoryCap
   )
 }

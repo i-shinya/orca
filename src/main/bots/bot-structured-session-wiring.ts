@@ -30,6 +30,7 @@ import type { BotRecentChatsSection } from './bot-recent-chats'
 import { botFirstRun } from './bot-first-run'
 import { botOwnSkillFolders } from './bot-own-skills'
 import { botPreambleConnectorsOf, botSessionInstructions } from './bot-session-instructions'
+import { automationMemoryCap, botReadOnlySession } from './bot-automation-session'
 import { createBotSessionMentions } from './bot-session-mentions'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
@@ -118,12 +119,7 @@ export function botStructuredSessionWiring(
   const botById = (botId: string) => lookup.byId(botId)
   const botOfRecord = (r: Pick<AgentSessionRecord, 'location'>) =>
     lookup.byHome(r.location.workspaceId)
-  const readOnlySession = (id: string): 'look-around' | 'reply-only' | null =>
-    deps.lookAround.botOfLook(id) !== null
-      ? 'look-around'
-      : deps.lookAround.botOfTidyUp(id) !== null
-        ? 'reply-only'
-        : null
+  const readOnlySession = (id: string) => botReadOnlySession(deps.lookAround, id)
   const ownSkills = createBotOwnSkillsTurnSync({
     botById,
     botOfRecord,
@@ -208,10 +204,11 @@ export function botStructuredSessionWiring(
   return {
     resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = ownSkills.noteSession(record)
+      const memoryCap = await automationMemoryCap(deps.lookAround, record.sessionId)
       const base = await botSessionInstructions(
         turnContext,
         bot ? [bot] : [],
-        { ...record, instructionsEachStart: eachStart },
+        { ...record, instructionsEachStart: eachStart, memoryCap },
         launchDirectory,
         linkedSkills
       )
