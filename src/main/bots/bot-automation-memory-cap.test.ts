@@ -51,7 +51,7 @@ describe('automation memory cap in the preamble build', () => {
     const record = {
       sessionId: 's1',
       provider: 'claude',
-      instructionsKey: null,
+      instructionsKey: undefined,
       forkedFrom: undefined,
       location: { workspaceId: folderWorkspaceKey('home') },
       providerHandleChain: [],
@@ -125,6 +125,7 @@ describe('automation memory cap in the session wiring', () => {
       store: () => ({ getBots: () => [bot], getRepos: () => [], getSettings: () => ({}) }),
       bots: {
         endFirstRun: async () => {},
+        homeCleared: async () => {},
         memory: createBotMemoryRecord(localBotHomeFilesystem),
         setHome: async () => bot
       },
@@ -156,17 +157,17 @@ describe('automation memory cap in the session wiring', () => {
   }
 
   function installFirstPrompt(first: AgentJournalRenderItem | null | Error) {
-    setStructuredAgentSessionHost({
-      journalReads: async () => ({
-        promptItem: async () => {
-          if (first instanceof Error) {
-            throw first
-          }
-          return first
+    const reads = {
+      promptItem: async () => {
+        if (first instanceof Error) {
+          throw first
         }
-      })
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only journalReads is read.
-    } as unknown as StructuredAgentSessionHost)
+        return first
+      }
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only journalReads is read.
+    const host = { journalReads: async () => reads } as unknown as StructuredAgentSessionHost
+    setStructuredAgentSessionHost(host)
   }
 
   const prompt = (body: Record<string, unknown>) =>
