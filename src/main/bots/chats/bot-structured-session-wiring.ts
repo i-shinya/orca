@@ -41,6 +41,7 @@ import {
   createBotSessionInstructionsResolver,
   isWorkerSession
 } from './bot-session-instructions'
+import { automationMemoryCap, botReadOnlySession } from '../bot-automation-session'
 import { createBotSessionMentions } from '../turns/bot-session-mentions'
 import type { BotController } from '../core/bot-controller'
 import type { BotWorkRecord } from '../work/bot-work-record'
@@ -143,12 +144,7 @@ export function botStructuredSessionWiring(
   }
   const botOfRecord = (r: Pick<AgentSessionRecord, 'location'>) =>
     lookup.byHome(r.location.workspaceId)
-  const readOnlySession = (id: string): 'look-around' | 'reply-only' | null =>
-    deps.lookAround.botOfLook(id) !== null
-      ? 'look-around'
-      : deps.lookAround.botOfTidyUp(id) !== null
-        ? 'reply-only'
-        : null
+  const readOnlySession = (id: string) => botReadOnlySession(deps.lookAround, id)
   const ownSkills = createBotOwnSkillsTurnSync({
     botById,
     botOfRecord,
@@ -260,9 +256,17 @@ export function botStructuredSessionWiring(
   const mentions = createBotSessionMentions({ botById, ...deps })
   const sessionInstructions = createBotSessionInstructionsResolver(turnContext, deps)
   return {
-    resolveSessionInstructions: (record, ...launch) => {
+    resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = ownSkills.noteSession(record)
-      return sessionInstructions(bot ? withChoices(bot) : null, record, ...launch)
+      const cap = await automationMemoryCap(deps.lookAround, record.sessionId)
+      return sessionInstructions(
+        bot ? withChoices(bot) : null,
+        record,
+        launchDirectory,
+        linkedSkills,
+        eachStart,
+        cap
+      )
     },
     resolveSessionEnv: (record, launch) =>
       resolveBotSessionEnv(botOfRecord(record), deps.store(), record.provider, launch),

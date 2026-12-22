@@ -52,6 +52,8 @@ type BotSessionLaunch = Pick<
   instructionsEachStart: boolean
   /** Connected iMessage bot id on this host, if paired. */
   imessageBotId?: string | null
+  /** Lines of MEMORY.md to load; unset loads the whole index allowance. */
+  memoryCap?: number
 }
 
 /** Whether the agent needs no linked-skills update: its prompt had `section`, or none was ever linked. */
@@ -92,10 +94,11 @@ export function createBotSessionInstructionsResolver(
           Partial<Pick<Bot, 'skillProjects' | 'projectId'>> &
           BotRulesOwner)
       | null,
-    record: Omit<BotSessionLaunch, 'instructionsEachStart' | 'imessageBotId'>,
+    record: Omit<BotSessionLaunch, 'instructionsEachStart' | 'imessageBotId' | 'memoryCap'>,
     launchDirectory: string,
     linkedSkills: string | null = null,
-    instructionsEachStart = false
+    instructionsEachStart = false,
+    memoryCap?: number
   ): Promise<string | null> => {
     if (bot && isWorkerSession(record.sessionId, deps.orchestrationDb)) {
       context.workerLaunched(
@@ -115,7 +118,12 @@ export function createBotSessionInstructionsResolver(
     const instructions = await botSessionInstructions(
       context,
       bot ? [bot] : [],
-      { ...record, instructionsEachStart, imessageBotId: deps.imessageBotId?.() ?? null },
+      {
+        ...record,
+        instructionsEachStart,
+        imessageBotId: deps.imessageBotId?.() ?? null,
+        memoryCap
+      },
       launchDirectory,
       linkedSkills
     )
@@ -155,7 +163,8 @@ export async function botSessionInstructions(
       launchDirectory,
       provider: record.provider,
       imessageBotId: record.imessageBotId,
-      location: record.location
+      location: record.location,
+      memoryCap: record.memoryCap
     },
     fs,
     (bot, files, agent, block, cliCommand) => {
