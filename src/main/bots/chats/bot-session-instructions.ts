@@ -54,6 +54,8 @@ type BotSessionLaunch = Pick<
   imessageBotId?: string | null
   /** Whether Orca Cloud lists Teams for this host's account. */
   cloudHasTeams?: boolean
+  /** Lines of MEMORY.md to load; unset loads the whole index allowance. */
+  memoryCap?: number
 }
 
 /** Whether the agent needs no linked-skills update: its prompt had `section`, or none was ever linked. */
@@ -95,10 +97,14 @@ export function createBotSessionInstructionsResolver(
           Partial<Pick<Bot, 'skillProjects' | 'projectId'>> &
           BotRulesOwner)
       | null,
-    record: Omit<BotSessionLaunch, 'instructionsEachStart' | 'imessageBotId' | 'cloudHasTeams'>,
+    record: Omit<
+      BotSessionLaunch,
+      'instructionsEachStart' | 'imessageBotId' | 'cloudHasTeams' | 'memoryCap'
+    >,
     launchDirectory: string,
     linkedSkills: string | null = null,
-    instructionsEachStart = false
+    instructionsEachStart = false,
+    memoryCap?: number
   ): Promise<string | null> => {
     if (bot && isWorkerSession(record.sessionId, deps.orchestrationDb)) {
       context.workerLaunched(
@@ -122,7 +128,8 @@ export function createBotSessionInstructionsResolver(
         ...record,
         instructionsEachStart,
         imessageBotId: deps.imessageBotId?.() ?? null,
-        cloudHasTeams: deps.cloudHasTeams?.()
+        cloudHasTeams: deps.cloudHasTeams?.(),
+        memoryCap
       },
       launchDirectory,
       linkedSkills
@@ -172,7 +179,8 @@ export async function botSessionInstructions(
       provider: record.provider,
       imessageBotId: record.imessageBotId,
       cloudHasTeams: record.cloudHasTeams,
-      location: record.location
+      location: record.location,
+      memoryCap: record.memoryCap
     },
     fs,
     (bot, files, agent, block, cliCommand) => {

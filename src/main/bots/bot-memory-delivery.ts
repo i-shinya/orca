@@ -9,6 +9,9 @@ import {
 } from '../../shared/bot-memory-lines'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 
+/** MEMORY.md lines an automation-run session loads: an index it can read past, not the file. */
+export const BOT_MEMORY_AUTOMATION_LINE_CAP = 40
+
 /** The file's lines with each fact's ` · from: ` mark cut; every other line byte for byte. */
 export function botMemoryForDelivery(text: string): string {
   const marked = new Set(
