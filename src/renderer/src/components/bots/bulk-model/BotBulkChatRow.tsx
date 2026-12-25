@@ -87,7 +87,6 @@ export function ChatBulkRow({
       <span className="flex w-44 shrink-0 items-center justify-end gap-2 text-xs text-muted-foreground">
         {custom ? (
           <>
-            <span>{t('bots.bulkModel.custom', 'Custom settings')}</span>
             <Button
               type="button"
               variant="outline"
