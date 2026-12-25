@@ -68,6 +68,8 @@ const runtime = {
     frameSeq: 1
   }),
   bots: { list: () => BOTS, update: vi.fn(async () => {}) },
+  // deleteOrcaChat reconciles question attention for every forgotten record after deletion.
+  reconcileStructuredQuestionAttention: () => {},
   chatTabPeople: () => [],
   getOrchestrationDb: () => {
     throw new Error('no orchestration db in this test')
