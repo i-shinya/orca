@@ -2349,6 +2349,21 @@
     }
   },
   "components": {
+    "bots": {
+      "bulkModel": {
+        "apply": "Apply to selected ({{count}})",
+        "button": "Bulk model settings",
+        "chatsSummary": "{{count}} chats ({{custom}} custom)",
+        "description": "Changes to a bot default propagate to its chats that follow the default. Row changes save immediately; bulk apply touches only checked rows.",
+        "followsBotDefault": "Follows bot default",
+        "hostUnsupported": "Not supported on this host",
+        "noBots": "No bots",
+        "resetToBotDefault": "Reset to bot default",
+        "selectAll": "Select all",
+        "thisChatOnly": "This chat only",
+        "title": "Bot model settings"
+      }
+    },
     "emulatorPane": {
       "drop": {
         "addedCount": "Added {{count}} files",
