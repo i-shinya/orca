@@ -1,7 +1,7 @@
 // Which sessions belong to automations — the built-in looks and tidy-ups, and chats an
 // automation run started — and the MEMORY.md cap those sessions load with.
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { BotLookAroundStore } from './bot-look-around-store'
+import type { BotLookAroundStore } from './look-around/bot-look-around-store'
 import { BOT_MEMORY_AUTOMATION_LINE_CAP } from './bot-memory-delivery'
 
 type BuiltInRuns = Pick<BotLookAroundStore, 'botOfLook' | 'botOfTidyUp'>
