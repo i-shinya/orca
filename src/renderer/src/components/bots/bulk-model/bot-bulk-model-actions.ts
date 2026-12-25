@@ -12,7 +12,7 @@ import type { BotLaunch } from '../../../../../shared/bots/bot-launch'
 import type { BotChatTreeChat } from '../../../../../shared/bots/bot-chat-tree'
 
 export type SessionOptions = Record<string, string>
-type ConfirmAgentSwitch = (botName: string, agent: string) => Promise<boolean>
+export type ConfirmAgentSwitch = (botName: string, agent: string) => Promise<boolean>
 
 /** A bot launch as session options: its model rides beside the other picks. */
 export function launchToOptions(launch: BotLaunch | undefined): SessionOptions | undefined {
