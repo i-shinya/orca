@@ -35382,6 +35382,19 @@
       "unavailable": "No pending decisions available.",
       "activity": "View activity",
       "loadFailed": "Could not load pending decisions."
+    },
+    "bulkModel": {
+      "button": "Bulk model settings",
+      "thisChatOnly": "This chat only",
+      "resetToBotDefault": "Reset to bot default",
+      "followsBotDefault": "Follows bot default",
+      "title": "Bot model settings",
+      "description": "Changes to a bot default propagate to its chats that follow the default. Row changes save immediately; bulk apply touches only checked rows.",
+      "noBots": "No bots",
+      "selectAll": "Select all",
+      "apply": "Apply to selected ({{count}})",
+      "hostUnsupported": "Not supported on this host",
+      "chatsSummary": "{{count}} chats ({{custom}} custom)"
     }
   },
   "plugins": {
