@@ -186,6 +186,10 @@ export const BOTS_LOOK_AROUND_RUN_RUNTIME_CAPABILITY = 'bots.look-around-run.v1'
 export const BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY =
   'bots.unanswered-question-reminder.v1' as const
 
+// Host serves a chat's provider/model in its chat tree rows; an older host leaves them absent, so
+// clients keep the bulk model settings rows for such a host read-only.
+export const BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY = 'bots.bulk-model-settings.v1' as const
+
 export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_GROUPS_RUNTIME_CAPABILITY,
   BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY,
@@ -233,5 +237,6 @@ export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY,
   BOTS_TIDY_UP_RUN_RUNTIME_CAPABILITY,
   BOTS_LOOK_AROUND_RUN_RUNTIME_CAPABILITY,
-  BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY
+  BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY,
+  BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY
 ] as const

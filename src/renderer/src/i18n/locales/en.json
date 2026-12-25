@@ -26816,6 +26816,20 @@
         "address": "Address",
         "finish": "Finish",
         "pasteLanded": "After you sign in, paste the address you landed on."
+      },
+      "bulkModel": {
+        "button": "Bulk model settings",
+        "title": "Bot model settings",
+        "description": "Changes to a bot default propagate to its chats that follow the default. Row changes save immediately; bulk apply touches only checked rows.",
+        "noBots": "No bots",
+        "selectAll": "Select all",
+        "apply": "Apply to selected ({{count}})",
+        "chatsSummary": "{{count}} chats ({{custom}} custom)",
+        "hostUnsupported": "Not supported on this host",
+        "thisChatOnly": "This chat only",
+        "custom": "Custom settings",
+        "followsBotDefault": "Follows bot default",
+        "resetToBotDefault": "Reset to bot default"
       }
     },
     "wslHostMark": {

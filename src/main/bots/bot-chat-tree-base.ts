@@ -100,7 +100,15 @@ export function botChatInputsKey(inputs: BotChatInputs): string {
 // `liveSessionId`: the lineage's live session, when a /clear moved the chat past its own.
 export type BotChatBaseChat = Pick<
   BotChatTreeChat,
-  'chatId' | 'origin' | 'originLabel' | 'lastActiveAt' | 'preview' | 'liveSessionId' | 'closed'
+  | 'chatId'
+  | 'origin'
+  | 'originLabel'
+  | 'lastActiveAt'
+  | 'preview'
+  | 'liveSessionId'
+  | 'provider'
+  | 'model'
+  | 'closed'
 > & {
   /** The owner's Home Chat: owner-only work (extras, handed workspaces) binds to it alone. */
   home: boolean
@@ -189,6 +197,7 @@ function botChatBaseChatOfRow(
   const ownerHome = row.homeOf === 'owner'
   const origin = ownerHome ? { origin: 'home' as const } : build.originBySessionId.get(row.id)
   const preview = botChatPreviewText(row.lastSaid ?? row.lastAsked ?? '')
+  const setupSource = live ?? root
   return {
     chatId: row.id,
     home: ownerHome,
@@ -206,6 +215,8 @@ function botChatBaseChatOfRow(
     ...(preview ? { preview } : {}),
     paneKey: chatPaneKey(live?.sessionId ?? row.id),
     ...(live && live.sessionId !== row.id ? { liveSessionId: live.sessionId } : {}),
+    ...(setupSource?.provider ? { provider: setupSource.provider } : {}),
+    ...(setupSource?.options?.model ? { model: setupSource.options.model } : {}),
     closed,
     empty:
       !worker && !origin && !row.homeOf && record.sessionId === row.id && botChatRecordEmpty(record)
