@@ -31,6 +31,8 @@ export function overlayBotChats(
         ...(chat.originLabel ? { originLabel: chat.originLabel } : {}),
         live: chatLive(status),
         ...(chat.liveSessionId ? { liveSessionId: chat.liveSessionId } : {}),
+        ...(chat.provider ? { provider: chat.provider } : {}),
+        ...(chat.model ? { model: chat.model } : {}),
         lastActiveAt: chat.lastActiveAt,
         unread: live.isUnread?.(chat.paneKey, status) ?? false,
         ...(status?.state === 'done' && status.stateStartedAt
