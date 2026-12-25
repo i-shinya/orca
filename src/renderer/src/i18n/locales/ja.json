@@ -25722,6 +25722,20 @@
         "address": "アドレス",
         "finish": "完了",
         "pasteLanded": "サインイン後、表示されたページのアドレスを貼り付けてください。"
+      },
+      "bulkModel": {
+        "button": "Botモデルの一括設定",
+        "title": "Botのモデル設定",
+        "description": "Bot既定の変更は既定に従うチャットへ伝播します。行の変更は即保存され、一括適用はチェックした項目だけが対象です。",
+        "noBots": "Botはありません",
+        "selectAll": "すべて選択",
+        "apply": "選択した項目に適用（{{count}}件）",
+        "chatsSummary": "チャット {{count}}件（上書き {{custom}}件）",
+        "hostUnsupported": "このホストでは未対応です",
+        "thisChatOnly": "このチャットだけ",
+        "custom": "個別設定あり",
+        "followsBotDefault": "既定に従う",
+        "resetToBotDefault": "Bot既定に戻す"
       }
     },
     "wslHostMark": {
