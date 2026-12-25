@@ -15,9 +15,14 @@ import {
 } from '../../shared/connectors/chat-app-registry'
 import { botNameLine } from '../../shared/bots/bot-rules-update-text'
 import { buildNonSlackChatAppLines, renderBotBlockWithChatApps } from './bot-preamble-chat-apps'
-import { BOT_GUIDES, SLACK_GUIDE_LINE, botGuides } from './bot-preamble-guides'
+import {
+  BOT_GUIDES,
+  SLACK_GUIDE_LINE,
+  SLACK_LEAVE_THREAD_RULE,
+  botGuides,
+  laterTurnRule
+} from './bot-preamble-guides'
 import { BOT_MEMORY_SEARCH, botCliAlias } from './bot-preamble-cli'
-import { SLACK_LEAVE_THREAD_RULE, laterTurnRule } from './bot-preamble-guides'
 
 export { BOT_FIRST_RUN_RULES, botFirstRunRules } from './bot-preamble-first-run'
 export { BOT_ORCA_CLI } from './bot-orca-cli-command'
