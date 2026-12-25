@@ -32,6 +32,8 @@ export function overlayBotChats(
         ...(chat.originLabel ? { originLabel: chat.originLabel } : {}),
         live: chatLive(status),
         ...(chat.liveSessionId ? { liveSessionId: chat.liveSessionId } : {}),
+        ...(chat.provider ? { provider: chat.provider } : {}),
+        ...(chat.model ? { model: chat.model } : {}),
         lastActiveAt: chat.lastActiveAt,
         // The desktop window's read verdict, so the phone shows what it shows; a desktop re-reads against its own acks.
         unread: chatReadUnread(live.readVerdicts?.[chat.paneKey]),
