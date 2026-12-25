@@ -33,6 +33,7 @@ import {
   withAllChecked,
   withBotChecked,
   withChatChecked,
+  type BulkApplyTargets,
   type BulkCheckState,
   type BulkModelGroup
 } from './bot-bulk-model-selection'
@@ -42,11 +43,48 @@ import {
   chatIsCustom,
   launchToOptions,
   saveBotSetup,
-  stageChatSelection
+  stageChatSelection,
+  type ConfirmAgentSwitch
 } from './bot-bulk-model-actions'
 
 type ChatsByBot = Record<string, BotChatTreeChat[]>
 type ExpandedMap = Record<string, boolean>
+
+// Module level so the try/finally stays out of the component (React Compiler).
+async function runBulkApply(args: {
+  bots: readonly Bot[]
+  chatsByBot: ChatsByBot
+  targets: BulkApplyTargets
+  setup: BotAgentSetup
+  confirmAgentSwitch: ConfirmAgentSwitch
+  onDone: () => void
+}): Promise<void> {
+  const { bots, chatsByBot, targets, setup, confirmAgentSwitch } = args
+  try {
+    for (const botKey of targets.bots) {
+      const bot = bots.find((entry) => botRefKey(entry) === botKey)
+      if (bot && botHostHas(bot.hostId, BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY)) {
+        await saveBotSetup(bot, setup, confirmAgentSwitch)
+      }
+    }
+    const options = launchToOptions(setup.launch)
+    const targetedBots = new Set(targets.bots)
+    for (const target of targets.chats) {
+      const bot = bots.find((entry) => botRefKey(entry) === target.botKey)
+      const chat = (chatsByBot[target.botKey] ?? []).find((entry) => entry.chatId === target.chatId)
+      if (!bot || !chat || !botHostHas(bot.hostId, BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY)) {
+        continue
+      }
+      // A checked bot's own default change already reaches its chats that follow it.
+      if (targetedBots.has(target.botKey) && !chatIsCustom(bot, chat)) {
+        continue
+      }
+      await stageChatSelection(bot, chat, { agent: setup.agent, options })
+    }
+  } finally {
+    args.onDone()
+  }
+}
 
 export function BotBulkModelSettingsDialog({
   bots,
@@ -100,32 +138,14 @@ export function BotBulkModelSettingsDialog({
       launch: menuBot.launch
     }
     setApplying(true)
-    try {
-      for (const botKey of applyTargets.bots) {
-        const bot = bots.find((entry) => botRefKey(entry) === botKey)
-        if (bot && botHostHas(bot.hostId, BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY)) {
-          await saveBotSetup(bot, setup, confirmAgentSwitch)
-        }
-      }
-      const options = launchToOptions(setup.launch)
-      const targetedBots = new Set(applyTargets.bots)
-      for (const target of applyTargets.chats) {
-        const bot = bots.find((entry) => botRefKey(entry) === target.botKey)
-        const chat = (chatsByBot[target.botKey] ?? []).find(
-          (entry) => entry.chatId === target.chatId
-        )
-        if (!bot || !chat || !botHostHas(bot.hostId, BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY)) {
-          continue
-        }
-        // A checked bot's own default change already reaches its chats that follow it.
-        if (targetedBots.has(target.botKey) && !chatIsCustom(bot, chat)) {
-          continue
-        }
-        await stageChatSelection(bot, chat, { agent: setup.agent, options })
-      }
-    } finally {
-      setApplying(false)
-    }
+    await runBulkApply({
+      bots,
+      chatsByBot,
+      targets: applyTargets,
+      setup,
+      confirmAgentSwitch,
+      onDone: () => setApplying(false)
+    })
   }
 
   return (
@@ -276,11 +296,20 @@ function BotBulkGroup({
     .map((chat) => [chat.chatId, chat.provider ?? '', chat.model ?? ''].join(':'))
     .join('|')
   const registerRef = useRef(onRegisterChats)
-  registerRef.current = onRegisterChats
   useEffect(() => {
-    registerRef.current(botKey, chats)
-    // The signature names everything the parent reads from the registered chats.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    registerRef.current = onRegisterChats
+  })
+  // The parent re-reads registered chats only when the fields it reads change (the signature).
+  const signatureRef = useRef<string | null>(null)
+  const chatsRef = useRef(chats)
+  useEffect(() => {
+    if (signatureRef.current !== signature) {
+      signatureRef.current = signature
+      chatsRef.current = chats
+    }
+  })
+  useEffect(() => {
+    registerRef.current(botKey, chatsRef.current)
   }, [botKey, signature])
 
   const confirmAgentSwitch = useConfirmBotHomeAgentSwitch()
