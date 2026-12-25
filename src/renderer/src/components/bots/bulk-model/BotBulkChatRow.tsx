@@ -86,17 +86,15 @@ export function ChatBulkRow({
       </div>
       <span className="flex w-44 shrink-0 items-center justify-end gap-2 text-xs text-muted-foreground">
         {custom ? (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={() => void resetToBotDefault()}
-            >
-              {t('bots.bulkModel.resetToBotDefault', 'Reset to bot default')}
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => void resetToBotDefault()}
+          >
+            {t('bots.bulkModel.resetToBotDefault', 'Reset to bot default')}
+          </Button>
         ) : (
           <span>{t('bots.bulkModel.followsBotDefault', 'Follows bot default')}</span>
         )}
