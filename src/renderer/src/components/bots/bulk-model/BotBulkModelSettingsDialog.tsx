@@ -137,7 +137,7 @@ export function BotBulkModelSettingsDialog({
         }
       }}
     >
-      <DialogContent size="list" scrollable busy={applying} className="sm:max-w-3xl">
+      <DialogContent size="list" scrollable busy={applying} className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t('bots.bulkModel.title', 'Bot model settings')}</DialogTitle>
           <DialogDescription>
@@ -238,6 +238,7 @@ function BulkApplyBar({
           worktreeId={worktreeId}
           withPermission={false}
           variant="switcher"
+          disabled={!botHostHas(menuBot.hostId, BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY)}
           onChange={onSetupChange}
         />
       </div>
