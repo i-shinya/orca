@@ -27020,7 +27020,6 @@
         "chatsSummary": "{{count}} chats ({{custom}} custom)",
         "hostUnsupported": "Not supported on this host",
         "thisChatOnly": "This chat only",
-        "custom": "Custom settings",
         "followsBotDefault": "Follows bot default",
         "resetToBotDefault": "Reset to bot default"
       }

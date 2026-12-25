@@ -25733,7 +25733,6 @@
         "chatsSummary": "チャット {{count}}件（上書き {{custom}}件）",
         "hostUnsupported": "このホストでは未対応です",
         "thisChatOnly": "このチャットだけ",
-        "custom": "個別設定あり",
         "followsBotDefault": "既定に従う",
         "resetToBotDefault": "Bot既定に戻す"
       }
