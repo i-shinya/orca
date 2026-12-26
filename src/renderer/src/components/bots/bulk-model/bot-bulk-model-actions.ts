@@ -10,6 +10,7 @@ import { isAgentSessionProviderSwitchReleased } from '../../../../../shared/agen
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotLaunch } from '../../../../../shared/bots/bot-launch'
 import type { BotChatTreeChat } from '../../../../../shared/bots/bot-chat-tree'
+import { botSidebarListedChats } from '../../../../../shared/bots/bot-sidebar-chat-groups'
 
 export type SessionOptions = Record<string, string>
 export type ConfirmAgentSwitch = (botName: string, agent: string) => Promise<boolean>
@@ -23,10 +24,11 @@ export function launchToOptions(launch: BotLaunch | undefined): SessionOptions |
   return Object.keys(options).length ? options : undefined
 }
 
-/** The chats the panel lists: open Home and side chats, never closed or terminal-only runs. */
+/** The chats the panel lists: the sidebar's listed chats (Home always, the rest only with an open
+ *  tab) of home or side origin, never terminal-only runs. */
 export function bulkModelChatsOf(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
-  return chats.filter(
-    (chat) => !chat.closed && !chat.run && (chat.origin === 'home' || chat.origin === 'side')
+  return botSidebarListedChats(chats).filter(
+    (chat) => !chat.run && (chat.origin === 'home' || chat.origin === 'side')
   )
 }
 
