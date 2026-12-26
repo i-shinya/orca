@@ -35393,6 +35393,19 @@
     "chatAgentSwitch": {
       "thisChatOnly": "このチャットのみ",
       "defaultStays": "{{name}} のデフォルトは {{agent}} のままです。変更するにはホームチャットで切り替えてください。"
+    },
+    "bulkModel": {
+      "button": "Botモデルの一括設定",
+      "thisChatOnly": "このチャットだけ",
+      "resetToBotDefault": "Bot既定に戻す",
+      "followsBotDefault": "既定に従う",
+      "title": "Botのモデル設定",
+      "description": "Bot既定の変更は既定に従うチャットへ伝播します。行の変更は即保存され、一括適用はチェックした項目だけが対象です。",
+      "noBots": "Botはありません",
+      "selectAll": "すべて選択",
+      "apply": "選択した項目に適用（{{count}}件）",
+      "hostUnsupported": "このホストでは未対応です",
+      "chatsSummary": "チャット {{count}}件（上書き {{custom}}件）"
     }
   },
   "speechModelUpdate": {
