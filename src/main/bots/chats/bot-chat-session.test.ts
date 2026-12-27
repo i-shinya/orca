@@ -23,6 +23,7 @@ import {
 } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
 import { newHomeChatOf } from '../../runtime/rpc/methods/bots/chats/caller-home'
 import { botChatSessions } from './bot-chat-session'
+import type { FocusEditorTabOptions } from '../../runtime/client/events/runtime-notifier-contract'
 import { saveBotHomeChange, type BotStore } from '../core/bot-controller-store'
 import { localBotHomeFilesystem } from '../workspaces/bot-home'
 import { applyBotUpdates } from '../../../shared/rpc-contract/bots-params'
@@ -137,9 +138,17 @@ describe('a Home Chat for each person', () => {
     const places: { moves: [string, boolean][] } = { moves: [] }
     // The chat whose tab is the bot's home's active one; closing it makes another tab active.
     let activeTab: string | null = null
-    const activateTab = vi.fn(async (_bot: Bot, sessionId: string) => {
-      activeTab = sessionId
-    })
+    // Each fronting of a chat, and whether the host window was asked to follow to it.
+    const activations: { sessionId: string; userInitiated?: boolean }[] = []
+    const activateTab = vi.fn(
+      async (_bot: Bot, sessionId: string, options?: FocusEditorTabOptions) => {
+        activations.push({
+          sessionId,
+          userInitiated: options !== undefined && 'userInitiated' in options
+        })
+        activeTab = sessionId
+      }
+    )
     let createFails = false
     let homeSavesFail = false
     if (botsRoot) {
@@ -211,6 +220,7 @@ describe('a Home Chat for each person', () => {
       showTab,
       places,
       activateTab,
+      activations,
       makeActive: (sessionId: string) => {
         activeTab = sessionId
       },
@@ -278,6 +288,30 @@ describe('a Home Chat for each person', () => {
     expect(created).toContainEqual({ sessionId: plain, of: 'owner' })
     const plainCreated = created.find((entry) => entry.sessionId === plain)
     expect(plainCreated?.firstMessage).toBeUndefined()
+  })
+
+  it('brings the window to the new Home when its own turn asked for the reset', async () => {
+    const { chats, activations, makeActive, activeTab } = await setup()
+    makeActive(HOST_TEST_SESSION)
+    const next = await chats.reset('bot-1', 'owner', HOST_TEST_SESSION)
+    expect(activations).toEqual([{ sessionId: next, userInitiated: true }])
+    expect(activeTab()).toBe(next)
+  })
+
+  it('brings the window to the new Home when no agent chat asked for the reset', async () => {
+    const { chats, activations, makeActive, activeTab } = await setup()
+    makeActive(HOST_TEST_SESSION)
+    const next = await chats.reset('bot-1', 'owner')
+    expect(activations).toEqual([{ sessionId: next, userInitiated: true }])
+    expect(activeTab()).toBe(next)
+  })
+
+  it('leaves the window where it is when another chat asked for the reset', async () => {
+    const { chats, activations, makeActive, activeTab } = await setup()
+    makeActive(HOST_TEST_SESSION)
+    const next = await chats.reset('bot-1', 'owner', 'a-side-chat')
+    expect(activations).toEqual([{ sessionId: next, userInitiated: false }])
+    expect(activeTab()).toBe(next)
   })
 
   it('keeps the old Home when creating the prompted new one fails', async () => {

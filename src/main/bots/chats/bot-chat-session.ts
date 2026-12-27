@@ -27,6 +27,7 @@ import {
 } from './bot-chat-delivery'
 export { botMessageBody, type BotChatSender, type BotRunFields } from './bot-chat-delivery'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import type { FocusEditorTabOptions } from '../../runtime/client/events/runtime-notifier-contract'
 import type { StructuredAgentTurnHost } from '../../runtime/orchestration/turn-delivery/send-agent-turn'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { createStructuredAgentSessionForWorktreeLazily } from '../../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create-lazy'
@@ -69,8 +70,9 @@ export type BotChatDependencies = BotHomeHandover & {
   showTab: (bot: Bot, sessionId: string) => Promise<void>
   /** Whether the chat's tab is the one the agent's home has active. */
   isTabActive?: (bot: Bot, sessionId: string) => boolean
-  /** Makes the chat's tab its workspace's active one without showing that workspace. */
-  activateTab?: (bot: Bot, sessionId: string) => Promise<void>
+  /** Makes the chat's tab its workspace's active one without showing that workspace. With
+   *  `userInitiated`, the host window follows to it, as it does for the owner's own ask. */
+  activateTab?: (bot: Bot, sessionId: string, options?: FocusEditorTabOptions) => Promise<void>
   /** Repairs a persisted-visible tab missing from the live snapshot without reloading durable visibility. */
   syncVisibleTab?: (host: BotChatHost, bot: Bot, sessionId: string) => boolean
   /** Stops the Chat and removes its tab; its history stays. A close that cannot be proven keeps the tab. */
@@ -342,11 +344,13 @@ export function runtimeBotChats(runtime: OrcaRuntimeService) {
         folderWorkspaceKey(bot.folderWorkspaceId),
         sessionId
       ),
-    activateTab: async (bot, sessionId) => {
+    activateTab: async (bot, sessionId, options) => {
       await showBotSessionTab(runtime, bot, sessionId, { activate: true })
-      runtime.focusLaunchedChatInHostWindow(folderWorkspaceKey(bot.folderWorkspaceId), sessionId, {
-        inPlace: true
-      })
+      runtime.focusLaunchedChatInHostWindow(
+        folderWorkspaceKey(bot.folderWorkspaceId),
+        sessionId,
+        options ?? { inPlace: true }
+      )
     },
     holdTabPlace: (sessionId) => runtime.holdChatTabPlace(sessionId),
     syncVisibleTab: (host, bot, sessionId) =>
