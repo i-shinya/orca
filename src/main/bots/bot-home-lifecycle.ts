@@ -90,6 +90,9 @@ export function botHomeLifecycle(
       hadOld && replaced !== null && of === 'owner' && deps.isTabActive?.(bot, replaced) === true
     // The Home's own turn asked (`orca bot new-chat`), so the close cuts that turn as it asked.
     const ownTurn = hadOld && replaced !== null && replaced === requestedBy
+    // The owner's own ask — his Home's turn, or no agent chat asking at all — may bring the window
+    // to the new Home; a reset asked any other way leaves the window where it is (#5435).
+    const ownerAsked = ownTurn || requestedBy === undefined
     if (hadOld && replaced) {
       place?.hold(replaced)
       const unmark = ownTurn ? markChatClosingOnItsOwnTurn(replaced) : () => {}
@@ -130,7 +133,7 @@ export function botHomeLifecycle(
     }
     if (wasActive) {
       await deps
-        .activateTab?.(saved, sessionId)
+        .activateTab?.(saved, sessionId, ownerAsked ? { userInitiated: true } : { inPlace: true })
         .catch((error: unknown) =>
           console.warn('[bots] the new Home tab was not brought to the front:', error)
         )
