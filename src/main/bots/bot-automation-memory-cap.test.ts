@@ -21,6 +21,7 @@ import { botSessionInstructions } from './chats/bot-session-instructions'
 import { botStructuredSessionWiring } from './chats/bot-structured-session-wiring'
 import type { BotTurnContext } from './turns/bot-turn-context'
 import { NO_BOT_CHAT_JOURNAL } from './turns/bot-turn-rows'
+import { BOT_WORK_CHOICE_DEFAULTS } from '#shared/bots/settings/bot-work-choices'
 import { makeTestBot } from './core/bot.test-fixture'
 
 const MEMORY = Array.from({ length: 60 }, (_, i) => `- fact ${i + 1}`).join('\n')
@@ -44,7 +45,13 @@ describe('automation memory cap in the preamble build', () => {
   })
 
   it('records the full files as launched while the delivered preamble is capped', async () => {
-    const bot = { id: 'b1', name: 'Scout', agent: 'claude' as const, folderWorkspaceId: 'home' }
+    const bot = {
+      id: 'b1',
+      name: 'Scout',
+      agent: 'claude' as const,
+      folderWorkspaceId: 'home',
+      choices: BOT_WORK_CHOICE_DEFAULTS
+    }
     const fs = {
       readText: async (path: string) => (path.endsWith('MEMORY.md') ? MEMORY : '# Soul')
     }

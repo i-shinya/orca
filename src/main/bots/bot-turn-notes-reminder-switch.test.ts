@@ -8,9 +8,12 @@ import { createBotTurnAudience } from './turns/bot-turn-audience'
 import { createBotTurnContext } from './turns/bot-turn-context'
 import { createBotTurnNotes } from './turns/bot-turn-notes'
 import { HELD_BOT_RULES, TAKEN } from './turns/bot-turn-rules.test-fixture'
-import { unansweredQuestionNoteText } from './turns/bot-unanswered-question-note'
+import { BOT_WORK_CHOICE_DEFAULTS } from '#shared/bots/settings/bot-work-choices'
+import { botWorkChoiceTexts } from '#shared/bots/settings/bot-work-choice-texts'
+import { BOT_ORCA_CLI } from './turns/bot-orca-cli-command'
 
-const BOT_UNANSWERED_QUESTION_NOTE = unansweredQuestionNoteText()
+const BOT_UNANSWERED_QUESTION_NOTE =
+  botWorkChoiceTexts(BOT_WORK_CHOICE_DEFAULTS).questions.unanswered(BOT_ORCA_CLI)
 
 const SESSION = 'home'
 const BOT = 'scout'
@@ -40,6 +43,7 @@ function makeTurnContext() {
       key: 'needs-you-1',
       needsYou: [{ number: 7, key: 'event-1', chatId: SESSION, line: '#7 "Which release?"' }]
     }),
+    choices: () => BOT_WORK_CHOICE_DEFAULTS,
     bot: () => ({ shares: [], unansweredQuestionReminder: reminder }),
     routeIdleItems: () => (chatId) => chatId
   })

@@ -61,16 +61,20 @@ function installHost(openDispatches: ReadonlySet<string> = new Set()): void {
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only these runtime members; deleteOrcaChat's orchestration-db steps catch this throw.
 const runtime = {
   ensureStructuredAgentSessionHost: async () => {},
-  // The method is a layout-write method since v1.4.310: its wrapper runs the handler
-  // through answerLayoutWrite, which stamps the reply with the layout frame sequence.
-  answerLayoutWrite: async <T>(run: () => Promise<T>): Promise<T & { frameSeq: number }> => ({
-    ...(await run()),
-    frameSeq: 1
-  }),
+  parts: {
+    chats: { chatTabPeople: () => [] },
+    layout: {
+      // The method is a layout-write method since v1.4.310: its wrapper runs the handler
+      // through answerLayoutWrite, which stamps the reply with the layout frame sequence.
+      answerLayoutWrite: async <T>(run: () => Promise<T>): Promise<T & { frameSeq: number }> => ({
+        ...(await run()),
+        frameSeq: 1
+      })
+    }
+  },
   bots: { list: () => BOTS, update: vi.fn(async () => {}) },
   // deleteOrcaChat reconciles question attention for every forgotten record after deletion.
   reconcileStructuredQuestionAttention: () => {},
-  chatTabPeople: () => [],
   getOrchestrationDb: () => {
     throw new Error('no orchestration db in this test')
   }
