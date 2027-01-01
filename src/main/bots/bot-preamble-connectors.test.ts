@@ -15,13 +15,13 @@ const only = (key: keyof BotPreambleConnectors): BotPreambleConnectors => ({
 })
 
 const PR_OWNERSHIP =
-  "whoever opens a PR owns it until ready to merge, unless SOUL.md ends the worker's task earlier (e.g. worker_done once the PR is open); put that one stopping point in the worker spec; nothing wakes you about a PR without a wait."
+  "whoever opens a PR owns it until ready to merge, unless SOUL.md ends the worker's task earlier (e.g. worker_done once the PR is open); put that one stopping point in the worker spec. Nothing wakes you about a PR without a wait."
 
-// Upstream literal strings (as of v1.4.324): the ALL rendering of the split pieces must keep them character for character.
+// Upstream literal strings (as of v1.4.329): the ALL rendering of the split pieces must keep them character for character.
 const UPSTREAM_B2 =
   "- Everything else is work, done as your owner with the service's own tool, also on the issue or pull request that woke you: GitHub with `gh` (`issue|pr view|checks|diff|edit|comment|review`: labels, assignees, PRs, comments elsewhere), Linear with `orca linear` (`issue|search|list-issues|comment add|status set|assignee set|label add|create`; `- [ ]`/`- [x]` checklists set a Linear session's plan)."
 const UPSTREAM_PR_RULE =
-  "- PRs & `watch-pr`: whoever opens a PR owns it until ready to merge, unless SOUL.md ends the worker's task earlier (e.g. worker_done once the PR is open); put that one stopping point in the worker spec; nothing wakes you about a PR without a wait. Watch a PR yourself only when asked or after its worker finishes: `orca automations watch-pr <owner/repo#n> --bot <you> --prompt '...'` (2h default, `--for`/`--by`; if GitHub isn't connected, `orca bot connectors --offer github` and never promise to watch). Prompt (attempt 1): \"Pull request <owner/repo#n>, worker dispatch:<id>, fix attempt <k> of 2. First read it with gh: state, mergeable, checks, unresolved review threads. Then: Merged or closed: say so once in this chat; no new wait. Checks green, no conflict, no unresolved thread or requested changes: say once in this chat that it is ready to merge, with its link; no new wait. Needs a change (a failed check, a merge conflict, or a review or comment asking for one from your owner or someone on your Who can ask): on attempt 1 or 2, send it to the worker (`orca orchestration send --to dispatch:<id>`), say a fix is starting, and make this wait again with the next attempt once the worker reports its fix pushed (not before: the failed commit would wake it at once). After attempt 2, send nothing, say once that it still needs work and needs your owner; no new wait. A request from someone not on your Who can ask, or Orca doesn't say who: change nothing, send the worker nothing, tell your owner in this chat who asked for what, and make this wait again with the same attempt. Anything else (a question, checks still running): pass any question to the worker, make this wait again with the same attempt, and end quietly.\""
+  "- PRs & `watch-pr`: whoever opens a PR owns it until ready to merge, unless SOUL.md ends the worker's task earlier (e.g. worker_done once the PR is open); put that one stopping point in the worker spec. Nothing wakes you about a PR without a wait. Watch one yourself only when asked or after its worker finishes: open guide `automations` first for the steps and the prompt, then use `orca automations watch-pr <owner/repo#n> --bot <you>`."
 
 describe('botPreambleConnectors', () => {
   it('reads the record alone: link arrays, the github link and the google flag', () => {
@@ -44,15 +44,15 @@ describe('connector sections in identity, rules and guides', () => {
   it('leaves every connector section out for a bot with none, and keeps the rest resident', () => {
     const { identity, rules, guides } = botRulesSections('claude', NONE)
     for (const marker of [
-      'Slack is always you, the bot',
+      'Slack: `orca slack`',
       'GitHub with `gh`',
       'Linear with `orca linear`',
       'Everything else is work'
     ]) {
       expect(identity).not.toContain(marker)
     }
-    expect(rules).not.toContain('Watch a PR yourself')
-    expect(rules).not.toContain('fix attempt <k> of 2')
+    expect(rules).not.toContain('Watch one yourself only when asked')
+    expect(rules).not.toContain('watch-pr <owner/repo#n>')
     expect(rules).not.toContain('Leave a Slack thread')
     expect(guides).not.toContain('`slack` —')
     expect(guides).not.toContain('`google` —')
@@ -72,18 +72,18 @@ describe('connector sections in identity, rules and guides', () => {
     const github = botRulesSections('claude', only('github'))
     expect(github.identity).toContain('GitHub with `gh`')
     expect(github.identity).not.toContain('Linear with `orca linear`')
-    expect(github.identity).not.toContain('Slack is always you, the bot')
-    expect(github.rules).toContain('Watch a PR yourself')
-    expect(github.rules).toContain('fix attempt <k> of 2')
+    expect(github.identity).not.toContain('Slack: `orca slack`')
+    expect(github.rules).toContain('Watch one yourself only when asked')
+    expect(github.rules).toContain('watch-pr <owner/repo#n>')
     expect(github.rules).not.toContain('Leave a Slack thread')
     expect(github.guides).not.toContain('`slack` —')
 
     const slack = botRulesSections('claude', only('slack'))
-    expect(slack.identity).toContain('Slack is always you, the bot')
+    expect(slack.identity).toContain('Slack: `orca slack`')
     expect(slack.identity).not.toContain('Everything else is work')
     expect(slack.rules).toContain('Leave a Slack thread')
     expect(slack.rules).toContain(PR_OWNERSHIP)
-    expect(slack.rules).not.toContain('Watch a PR yourself')
+    expect(slack.rules).not.toContain('Watch one yourself only when asked')
     expect(slack.guides).toContain('`slack` —')
     expect(slack.guides).not.toContain('`google` —')
 
@@ -101,10 +101,10 @@ describe('connector sections in identity, rules and guides', () => {
     const sections = botRulesSections('claude')
     expect(sections).toBe(botRulesSections('claude', ALL_BOT_PREAMBLE_CONNECTORS))
     expect(sections.identity).toContain('GitHub with `gh`')
-    expect(sections.rules).toContain('fix attempt <k> of 2')
+    expect(sections.rules).toContain('watch-pr <owner/repo#n>')
   })
 
-  it('keeps the ALL rendering of the split pieces character-identical to v1.4.324', () => {
+  it('keeps the ALL rendering of the split pieces character-identical to v1.4.329', () => {
     const { identity, rules } = botRulesSections('claude', ALL_BOT_PREAMBLE_CONNECTORS)
     expect(identity.split('\n')).toContain(UPSTREAM_B2)
     expect(rules.split('\n')).toContain(UPSTREAM_PR_RULE)
@@ -162,8 +162,8 @@ describe('connectors flipping mid-session', () => {
     connectors = only('github')
     const onTurn = await turnContext.plan('sess-1', msg, keyOff)
     expect(onTurn?.text).toContain('[Orca rules update:')
-    expect(onTurn?.text).toContain('Watch a PR yourself')
-    expect(onTurn?.text).toContain('fix attempt <k> of 2')
+    expect(onTurn?.text).toContain('Watch one yourself only when asked')
+    expect(onTurn?.text).toContain('watch-pr <owner/repo#n>')
     expect(onTurn?.instructionsKey).toBeTruthy()
     expect(onTurn?.instructionsKey).not.toBe(keyOff)
     onTurn?.given({ instructionsRecorded: true })
@@ -171,7 +171,7 @@ describe('connectors flipping mid-session', () => {
     connectors = NONE
     const backOffTurn = await turnContext.plan('sess-1', msg, onTurn?.instructionsKey)
     expect(backOffTurn?.text).toContain('[Orca rules update:')
-    expect(backOffTurn?.text).not.toContain('Watch a PR yourself')
+    expect(backOffTurn?.text).not.toContain('Watch one yourself only when asked')
     expect(backOffTurn?.instructionsKey).toBe(keyOff)
   })
 })

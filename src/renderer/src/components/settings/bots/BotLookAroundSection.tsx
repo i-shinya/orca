@@ -120,10 +120,11 @@ export function BotLookAroundSection({
   const setRunSetup = (setup: BotAgentSetup): void => {
     // A look only runs on the agents lookAroundSupported names; a pick of another is not saved,
     // so what the section shows stays what a look would run on.
-    if (!lookAroundSupported(setup.agent)) {
+    const agent = runOverrideAgent(setup.agent)
+    if (!agent || !lookAroundSupported(agent)) {
       return
     }
-    change({ agent: setup.agent, launch: setup.launch ?? null })
+    change({ agent, launch: setup.launch ?? null })
   }
 
   if (!lookAroundSupported(runAgent)) {
@@ -213,7 +214,7 @@ export function BotLookAroundSection({
                 disabled={!supportsRun}
                 onValueChange={(value) => {
                   if (value === 'own' && !ownRun) {
-                    change({ agent: bot.agent, launch: bot.launch ?? null })
+                    change({ agent: runOverrideAgent(bot.agent), launch: bot.launch ?? null })
                   } else if (value === 'bot' && ownRun) {
                     change({ agent: null, launch: null })
                   }

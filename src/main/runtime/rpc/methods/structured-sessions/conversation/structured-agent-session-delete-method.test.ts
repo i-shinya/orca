@@ -43,6 +43,7 @@ function installHost(openDispatches: ReadonlySet<string> = new Set()): void {
     listConversations: () => [],
     getRecord: (sessionId: string) => RECORDS[sessionId],
     listRecords: () => Object.values(RECORDS),
+    chatMove: () => undefined,
     forgetChat
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the gate and deleteOrcaChat read only the members stubbed here.
@@ -61,7 +62,10 @@ function installHost(openDispatches: ReadonlySet<string> = new Set()): void {
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only these runtime members; deleteOrcaChat's orchestration-db steps catch this throw.
 const runtime = {
   ensureStructuredAgentSessionHost: async () => {},
+  // The caller gate reads the bot controller at the runtime's top level.
+  bots: { list: () => BOTS, update: vi.fn(async () => {}) },
   parts: {
+    chatHost: { ensureStructuredAgentSessionHost: async () => {} },
     chats: { chatTabPeople: () => [] },
     layout: {
       // The method is a layout-write method since v1.4.310: its wrapper runs the handler
@@ -70,13 +74,21 @@ const runtime = {
         ...(await run()),
         frameSeq: 1
       })
+    },
+    bots: {
+      records: { list: () => BOTS, update: vi.fn(async () => {}) }
+    },
+    events: {
+      mobileNotifications: {
+        // deleteOrcaChat reconciles question attention for every forgotten record after deletion.
+        reconcileStructuredQuestionAttention: () => {}
+      }
+    },
+    orchestration: {
+      getExistingOrchestrationDb: () => {
+        throw new Error('no orchestration db in this test')
+      }
     }
-  },
-  bots: { list: () => BOTS, update: vi.fn(async () => {}) },
-  // deleteOrcaChat reconciles question attention for every forgotten record after deletion.
-  reconcileStructuredQuestionAttention: () => {},
-  getOrchestrationDb: () => {
-    throw new Error('no orchestration db in this test')
   }
 } as unknown as OrcaRuntimeService
 

@@ -2,7 +2,7 @@
 // a different provider or model than the bot itself. Absent fields mean "the bot's own".
 import type { Bot, BotAgent } from '../bot-types'
 import type { BotLaunch } from './chats/bot-launch'
-import { BOT_AGENTS } from './core/bot-agents'
+import { BOT_AGENTS, type BuiltInBotAgent } from './core/bot-agents'
 
 export type BotRunOverride = {
   agent?: BotAgent
@@ -10,7 +10,7 @@ export type BotRunOverride = {
 }
 
 /** Reads a stored override's agent: a value no bot can run as is no override at all. */
-export function runOverrideAgent(value: string | undefined): BotAgent | undefined {
+export function runOverrideAgent(value: string | undefined): BuiltInBotAgent | undefined {
   return BOT_AGENTS.find((entry) => entry === value)
 }
 

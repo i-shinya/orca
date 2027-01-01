@@ -26,7 +26,7 @@ export const STRUCTURED_AGENT_SESSION_DELETE_METHOD = defineLayoutWriteMethod({
   params: DeleteParams,
   handler: async (params, ctx): Promise<RpcResultByMethod['agentSession.delete']> => {
     requireStructuredCapability(ctx)
-    await ctx.runtime.ensureStructuredAgentSessionHost()
+    await ctx.runtime.parts.chatHost.ensureStructuredAgentSessionHost()
     ownerOnlyOrAnyBotHome(
       ctx,
       params.sessionId,

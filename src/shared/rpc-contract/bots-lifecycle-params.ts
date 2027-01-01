@@ -1,4 +1,5 @@
 import { BotWorkChoicesEditSchema } from '../bots/settings/bot-work-choices'
+import { BOT_AGENTS } from '../bots/core/bot-agents'
 import { TIDY_UP_EVERY_CHOICES, TidyUpTimeSchema } from '../bots/soul-memory/bot-tidy-up'
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'

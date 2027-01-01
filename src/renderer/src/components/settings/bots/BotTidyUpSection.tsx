@@ -18,6 +18,7 @@ import {
   BOTS_TIDY_UP_TIME_RUNTIME_CAPABILITY
 } from '../../../../../shared/bot-runtime-capabilities'
 import { tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
+import { runOverrideAgent } from '#shared/bots/bot-run-override'
 import {
   botTidyUp,
   formatTidyUpTime,
@@ -70,7 +71,12 @@ export function BotTidyUpSection({
   const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
   const defaultModelHint = useBotSettingsModel(bot, worktreeId)
   const setRunSetup = (setup: BotAgentSetup): void => {
-    change({ agent: setup.agent, launch: setup.launch ?? null })
+    // A stored tidy-up runs only on a built-in agent; a pick of another is not saved.
+    const agent = runOverrideAgent(setup.agent)
+    if (!agent) {
+      return
+    }
+    change({ agent, launch: setup.launch ?? null })
   }
   if (!tidyUpSupported(bot.agent)) {
     return null
@@ -192,7 +198,7 @@ export function BotTidyUpSection({
                 disabled={!supportsRun}
                 onValueChange={(value) => {
                   if (value === 'own' && !ownRun) {
-                    change({ agent: bot.agent, launch: bot.launch ?? null })
+                    change({ agent: runOverrideAgent(bot.agent), launch: bot.launch ?? null })
                   } else if (value === 'bot' && ownRun) {
                     change({ agent: null, launch: null })
                   }

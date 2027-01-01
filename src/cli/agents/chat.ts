@@ -11,10 +11,10 @@ import { normalizeAgentReference } from '../tab-reference/copied-tab-reference'
 import { parseOrcaSessionAddress } from '#shared/agent-session/identity/orca-session-address'
 import { callerChat } from '../automations/automation-caller-chat'
 import { readInjectedAgentSessionId } from '#shared/agent-session/lifecycle/launch/agent-session-caller-env'
-import type {
-  OrcaChatDeleteRefusal,
-  OrcaChatDeleteResult
-} from '#shared/agent-session/chat-deletion/orca-chat-delete'
+import type { OrcaChatDeleteResult } from '#shared/agent-session/chat-deletion/orca-chat-delete'
+
+// The shared module keeps its refusal union private; the delete result's reason is the same union.
+type OrcaChatDeleteRefusal = Extract<OrcaChatDeleteResult, { outcome: 'refused' }>['reason']
 
 export const CHAT_HANDLERS: Record<string, CommandHandler> = {
   'chat rename': async ({ flags, client, json }) => {

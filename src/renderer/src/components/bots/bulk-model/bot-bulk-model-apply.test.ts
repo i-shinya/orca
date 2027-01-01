@@ -74,7 +74,8 @@ beforeEach(() => {
   callSession.mockReset()
   callSession.mockResolvedValue({ ok: true, value: { options: {} } })
   setStagedTarget.mockReset()
-  setStagedTarget.mockResolvedValue(true)
+  // The staged-target write now resolves null on success, or its failure otherwise.
+  setStagedTarget.mockResolvedValue(null)
 })
 
 describe('applyChatSelection', () => {

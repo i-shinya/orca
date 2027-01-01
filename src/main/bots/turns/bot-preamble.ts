@@ -96,7 +96,7 @@ const prRuleFor = (
   if (!forkGate || connectors.github) {
     return pullRequests
   }
-  const marker = 'nothing wakes you about a PR without a wait'
+  const marker = 'wakes you about a PR without a wait'
   const at = pullRequests.indexOf(marker)
   return at === -1 ? pullRequests : `${pullRequests.slice(0, at + marker.length)}.`
 }

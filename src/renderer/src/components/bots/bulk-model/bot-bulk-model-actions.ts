@@ -148,12 +148,15 @@ export async function stageChatSelection(
     ...(options ? { options } : {}),
     pickedFromAgent: activeProvider
   })
-  return setStructuredSessionStagedTarget({
-    target: botTarget(bot),
-    sessionId,
-    fence: null,
-    targetSelection: { agent: selection.agent, ...(options ? { options } : {}) }
-  })
+  // A null failure is a staged pick; anything else is the write's refusal.
+  return (
+    (await setStructuredSessionStagedTarget({
+      target: botTarget(bot),
+      sessionId,
+      fence: null,
+      targetSelection: { agent: selection.agent, ...(options ? { options } : {}) }
+    })) === null
+  )
 }
 
 /** The bot settings page's save semantics: launch only for the same agent, confirm a switch. */

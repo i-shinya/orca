@@ -28,11 +28,19 @@ function makeTurnContext() {
   let reminder: boolean | undefined
   const notes = createBotTurnNotes({
     audience: createBotTurnAudience({
-      getOrchestrationDb: () => db,
-      getExistingOrchestrationDb: () => db,
-      listAutomationRuns: () => [],
-      showAutomation: () => {
-        throw new Error('none')
+      parts: {
+        orchestration: {
+          getOrchestrationDb: () => db,
+          getExistingOrchestrationDb: () => db
+        },
+        commands: {
+          automations: {
+            listRuns: () => [],
+            show: () => {
+              throw new Error('none')
+            }
+          }
+        }
       },
       lookAround: { botOfLook: () => null, botOfTidyUp: () => null }
     }),

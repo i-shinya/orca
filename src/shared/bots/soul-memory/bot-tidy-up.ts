@@ -6,8 +6,7 @@ import type {
   AgentJournalItemBody,
   AgentJournalPlainStatusItem
 } from '../../agent-session/journal/agent-session-journal-types'
-import type { BotAgent } from '../../bot-types'
-import { BOT_AGENTS } from '../core/bot-agents'
+import { BOT_AGENTS, type BuiltInBotAgent } from '../core/bot-agents'
 import { BotLaunchSchema, type BotLaunch } from '../chats/bot-launch'
 import { runOverrideAgent } from '../bot-run-override'
 
@@ -93,7 +92,7 @@ export type BotTidyUp = {
   at: string
   since?: number
   atSince?: number
-  agent?: BotAgent
+  agent?: BuiltInBotAgent
   launch?: BotLaunch
 }
 
@@ -117,7 +116,7 @@ export function botTidyUp(bot: { tidyUp?: z.infer<typeof BotTidyUpSchema> }): Bo
 /** An edit to the run override: a field's null clears that field; with both cleared the run is
  *  the bot's own again. */
 export type BotTidyUpPatch = Partial<Pick<BotTidyUp, 'on' | 'every' | 'at'>> & {
-  agent?: BotAgent | null
+  agent?: BuiltInBotAgent | null
   launch?: BotLaunch | null
 }
 

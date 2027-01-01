@@ -2,11 +2,13 @@
 // reading, so delivery cuts them; the file and the delivery record keep them.
 import {
   BOT_MEMORY_INDEX_LINE_CAP,
-  BOT_MEMORY_SOURCE_SEPARATOR,
   botMemoryOmittedNote,
   loadedBotMemoryLines,
   parseBotMemoryFacts
 } from '../../shared/bot-memory-lines'
+
+// The shared parser stopped exporting its separator in v1.4.329; the mark's text is unchanged.
+export const BOT_MEMORY_SOURCE_SEPARATOR = ' · from: '
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 
 /** MEMORY.md lines an automation-run session loads: an index it can read past, not the file. */

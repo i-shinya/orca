@@ -42,8 +42,8 @@ export function ownerOnlyOrAnyBotHome(
     context.caller?.kind === 'local-cli' &&
     context.pairedDeviceId === undefined &&
     claim.callerSessionId !== undefined &&
-    botOfSession(context.runtime.bots, claim.callerSessionId) !== null &&
-    botOfSession(context.runtime.bots, targetSessionId) !== null
+    botOfSession(context.runtime.parts.bots.records, claim.callerSessionId) !== null &&
+    botOfSession(context.runtime.parts.bots.records, targetSessionId) !== null
   ) {
     return
   }

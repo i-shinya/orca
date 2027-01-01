@@ -5,6 +5,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { containsSecretLike } from '../../crash-reporting/contains-secret-like'
 import type { Bot, BotAgent } from '../../bot-types'
+import type { BuiltInBotAgent } from '../core/bot-agents'
 import { BOT_AGENTS } from '../core/bot-agents'
 import { BotLaunchSchema, type BotLaunch } from '../chats/bot-launch'
 import { botWithRunOverride, runOverrideAgent } from '../bot-run-override'
@@ -98,7 +99,7 @@ export function lookedDay(at: number, now: number): 'today' | 'yesterday' | 'ear
 /** An edit to the run override: a field's null clears that field; with both cleared the look
  *  is the bot's own again. */
 export type BotLookAroundPatch = Partial<Omit<BotLookAround, 'since' | 'agent' | 'launch'>> & {
-  agent?: BotAgent | null
+  agent?: BuiltInBotAgent | null
   launch?: BotLaunch | null
 }
 

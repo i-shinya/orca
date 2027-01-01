@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { BOT_MEMORY_SOURCE_SEPARATOR, tagBotMemoryChanges } from '../../shared/bot-memory-lines'
+import { tagBotMemoryChanges } from '../../shared/bot-memory-lines'
 import {
   BOT_MEMORY_AUTOMATION_LINE_CAP,
+  BOT_MEMORY_SOURCE_SEPARATOR,
   botMemoryForDelivery,
   quotedBotMemory
 } from './bot-memory-delivery'
