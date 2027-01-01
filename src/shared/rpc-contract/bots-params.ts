@@ -272,13 +272,18 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     lookAtEpoch,
     codeWork,
     questions,
+    idleCompactMinTokens,
     ...rest
   } = updates
   const next: Bot = {
     ...bot,
     ...rest,
     ...(codeWork !== undefined ? { codeWork: codeWork ?? undefined } : {}),
-    ...(questions !== undefined ? { questions: questions ?? undefined } : {})
+    ...(questions !== undefined ? { questions: questions ?? undefined } : {}),
+    // A null floor clears the override, back to the default 200,000.
+    ...(idleCompactMinTokens !== undefined
+      ? { idleCompactMinTokens: idleCompactMinTokens ?? undefined }
+      : {})
   }
   if (projectId === null) {
     delete next.projectId

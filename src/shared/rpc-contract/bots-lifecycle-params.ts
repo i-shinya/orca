@@ -259,7 +259,9 @@ export const BotUpdate = lazyZodSchema(() =>
         itemsStale: BotItemsStaleSchema.optional(),
         ...BotWorkChoicesEditSchema.shape,
         unansweredQuestionReminder: z.boolean().optional(),
-        slackMirror: z.boolean().optional()
+        slackMirror: z.boolean().optional(),
+        /** null puts idle auto-compaction's token floor back to the default 200,000. */
+        idleCompactMinTokens: z.number().int().positive().nullable().optional()
       })
       // Strict so a phone's unknown key fails the phone gate instead of being dropped.
       .strict()

@@ -298,6 +298,9 @@ export const BotSchema = lazyZodSchema(() =>
     /** Days an untouched item waits before it moves to Stale, or never;
      *  absent is 5. Older hosts drop it. */
     itemsStale: BotItemsStaleSchema.optional().catch(undefined),
+    /** Context tokens at which this bot's own home chats get idle auto-compaction;
+     *  absent is 200,000. A malformed value reads as unset. Older hosts drop it. */
+    idleCompactMinTokens: z.number().int().positive().optional().catch(undefined),
     /** Its own answers to how it works; absent follows the host's default (`botWorkChoices`).
      *  Older hosts drop them. */
     codeWork: BotCodeWorkSchema.optional().catch(undefined),

@@ -50,6 +50,52 @@ function parseBotSetSetupEdit(flags: Map<string, string | boolean>): BotSetupEdi
   return parsed.data
 }
 
+/** `--idle-compact-min-tokens`: a positive integer, or `default` as null; undefined when not passed. */
+export function parseIdleCompactMinTokens(raw: string | undefined): number | null | undefined {
+  if (raw === undefined) {
+    return undefined
+  }
+  if (raw.toLowerCase() === 'default') {
+    return null
+  }
+  const value = /^\d+$/.test(raw) ? Number(raw) : Number.NaN
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    invalid('Pass --idle-compact-min-tokens as a positive integer, or default to clear it.')
+  }
+  return value
+}
+
+async function setIdleCompactMinTokens(
+  { flags, client, json }: HandlerContext,
+  minTokens: number | null
+): Promise<void> {
+  if (
+    ['agent', 'model', 'effort', 'code-work', 'questions'].some((flag) => flags.has(flag)) ||
+    flags.has('all-bots')
+  ) {
+    invalid('Set --idle-compact-min-tokens apart from the other bot set options.')
+  }
+  const name = getPresentNonBlankStringFlag(flags, 'bot')
+  const bot = name ? await findBot(client, name) : await readCallerBot(client)
+  if (!bot) {
+    invalid('Pass --bot <name>.')
+  }
+  const botToken = !client.isRemote ? readInjectedBotToken() : undefined
+  const result = await onNewEnoughHost(
+    callBots(client, 'bots.update', {
+      botId: bot.id,
+      ...(botToken ? { botToken } : {}),
+      updates: { idleCompactMinTokens: minTokens }
+    })
+  )
+  printResult(
+    result,
+    json,
+    (value) =>
+      `Saved for ${value.bot.name}: idle auto-compaction of its home chats starts at ${minTokens === null ? 'the default 200,000' : minTokens.toLocaleString('en-US')} context tokens. Chats in worktrees it spawned keep the default.`
+  )
+}
+
 /** `--code-work` and `--questions`, `default` as null; null when neither was passed. */
 function parseWorkChoices(flags: HandlerContext['flags']): BotWorkChoicesEdit | null {
   const read = (flag: string) => {
@@ -75,7 +121,7 @@ async function onNewEnoughHost<T>(write: Promise<T>): Promise<T> {
     if (
       error instanceof RuntimeClientError &&
       error.code === 'invalid_argument' &&
-      /unrecognized key.*(setupEdit|codeWork|questions)/i.test(error.message)
+      /unrecognized key.*(setupEdit|codeWork|questions|idleCompactMinTokens)/i.test(error.message)
     ) {
       throw new RuntimeClientError(
         'incompatible_runtime',
@@ -134,6 +180,13 @@ async function setWorkChoices(
 export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
   'bot set': async (ctx) => {
     const { flags, client, json } = ctx
+    const idleCompactMinTokens = parseIdleCompactMinTokens(
+      getPresentNonBlankStringFlag(flags, 'idle-compact-min-tokens')
+    )
+    if (idleCompactMinTokens !== undefined) {
+      await setIdleCompactMinTokens(ctx, idleCompactMinTokens)
+      return
+    }
     const choices = parseWorkChoices(flags)
     if (choices) {
       await onNewEnoughHost(setWorkChoices(ctx, choices))

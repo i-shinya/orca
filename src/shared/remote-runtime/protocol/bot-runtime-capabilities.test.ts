@@ -6,5 +6,6 @@ describe('fork-added bot update capabilities', () => {
     expect(RUNTIME_CAPABILITIES).toContain('bots.tidy-up-run.v1')
     expect(RUNTIME_CAPABILITIES).toContain('bots.look-around-run.v1')
     expect(RUNTIME_CAPABILITIES).toContain('bots.unanswered-question-reminder.v1')
+    expect(RUNTIME_CAPABILITIES).toContain('bots.idle-compact-min-tokens.v1')
   })
 })

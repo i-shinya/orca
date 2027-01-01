@@ -226,6 +226,12 @@ export const BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY =
 // clients keep the bulk model settings rows for such a host read-only.
 export const BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY = 'bots.bulk-model-settings.v1' as const
 
+// Host takes `idleCompactMinTokens` on `bots.update` (a per-bot floor for idle auto-compaction of
+// its home chats; null restores the default 200,000); an older host's strict update refuses it,
+// so clients send it only where this is advertised.
+export const BOTS_IDLE_COMPACT_MIN_TOKENS_RUNTIME_CAPABILITY =
+  'bots.idle-compact-min-tokens.v1' as const
+
 export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_GROUPS_RUNTIME_CAPABILITY,
   BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY,
@@ -283,5 +289,6 @@ export const BOT_RUNTIME_CAPABILITIES = [
   BOTS_TIDY_UP_RUN_RUNTIME_CAPABILITY,
   BOTS_LOOK_AROUND_RUN_RUNTIME_CAPABILITY,
   BOTS_UNANSWERED_QUESTION_REMINDER_RUNTIME_CAPABILITY,
-  BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY
+  BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY,
+  BOTS_IDLE_COMPACT_MIN_TOKENS_RUNTIME_CAPABILITY
 ] as const
