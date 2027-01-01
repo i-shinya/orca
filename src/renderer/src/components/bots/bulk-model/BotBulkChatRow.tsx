@@ -97,8 +97,8 @@ export function ChatBulkRow({
     ) {
       toast.error(
         t(
-          'bots.bulkModel.chatChangeFailed',
-          'That change could not be saved. The host did not accept it.'
+          'bots.bulkModel.resetNeedsBotModel',
+          'The bot default has no model to reset this chat to.'
         )
       )
       return
