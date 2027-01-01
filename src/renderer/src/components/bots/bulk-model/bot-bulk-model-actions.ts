@@ -1,9 +1,20 @@
-// Writes behind the bulk bot model settings dialog: bot defaults through bots.update, and a
-// chat's own agent/model staged for its next send, as the composer's harness switch stages it.
+// Writes behind the bulk bot model settings dialog: bot defaults through bots.update, a chat's
+// agent switch staged for its next send (as the composer's harness switch stages it), and a
+// same-agent chat's own picks through the session options path the live session surface uses.
 import type { BotAgentSetup } from '@/components/bots/chats/BotAgentLaunchPicker'
 import { setNativeChatComposerTargetSelection } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { setStructuredSessionStagedTarget } from '@/components/native-chat/session/options/structured/native-chat-harness-switch-rpc'
+import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import {
+  createStructuredAgentSessionOperationId,
+  structuredAgentSessionPayloadFingerprint
+} from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import type {
+  AgentSessionMutationResult,
+  AgentSessionOptionResult
+} from '../../../../../shared/agent-session/agent-session-wire'
 import { updateBot } from '@/lib/bot-catalog'
 import { botTarget } from '@/lib/bot-hosts'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
@@ -32,14 +43,95 @@ export function bulkModelChatsOf(chats: readonly BotChatTreeChat[]): BotChatTree
   )
 }
 
-/** A chat is its own when it runs on another agent than its bot's default. */
+/** A chat is its own when it runs on another agent than its bot's default, or on another model. */
 export function chatIsCustom(bot: Bot, chat: BotChatTreeChat): boolean {
-  return chat.provider !== undefined && chat.provider !== bot.agent
+  if (chat.provider !== undefined && chat.provider !== bot.agent) {
+    return true
+  }
+  return chat.model !== undefined && chat.model !== bot.launch?.model
+}
+
+/** What applying a pick to one chat did: an agent switch waits for the next send, same-agent
+ *  picks are written to the chat's session options at once, and a failed write is reported so
+ *  the row can say so instead of silently keeping the old value. */
+export type ChatSelectionOutcome = 'staged' | 'options' | 'unchanged' | 'failed'
+
+/** One `agentSession.setOption` call, the live session surface's own write path. The panel
+ * holds no runtime fence for the chat; the envelope's fence is nullable and current hosts
+ * ignore it, so a null fence is the regular call from outside a pane (the staged-target call
+ * below makes the same one). */
+async function setChatOption(
+  bot: Bot,
+  sessionId: string,
+  key: string,
+  value: string
+): Promise<boolean> {
+  const fields = { key, value }
+  try {
+    const result = await callStructuredAgentSession<
+      AgentSessionMutationResult<AgentSessionOptionResult>
+    >(botTarget(bot), 'agentSession.setOption', {
+      envelope: {
+        sessionId,
+        clientOperationId: createStructuredAgentSessionOperationId(createBrowserUuid),
+        expectedRuntimeFence: null,
+        payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+          method: 'agentSession.setOption',
+          sessionId,
+          fields
+        })
+      },
+      ...fields
+    })
+    return result.ok
+  } catch {
+    return false
+  }
+}
+
+/** Write same-agent picks to the chat's persisted session options; every key must be
+ *  accepted for the pick to count as applied. */
+export async function applyChatOptions(
+  bot: Bot,
+  chat: BotChatTreeChat,
+  options: SessionOptions
+): Promise<boolean> {
+  const sessionId = chat.liveSessionId ?? chat.chatId
+  for (const [key, value] of Object.entries(options)) {
+    if (!(await setChatOption(bot, sessionId, key, value))) {
+      return false
+    }
+  }
+  return true
+}
+
+/** Apply a pick to one chat. A different agent stages a next-send switch; the chat's own agent
+ *  writes the picks as the chat's session options, so a model-only change takes effect instead
+ *  of being dropped. A pick that matches the chat's current model and carries no other option
+ *  has nothing to write. */
+export async function applyChatSelection(
+  bot: Bot,
+  chat: BotChatTreeChat,
+  selection: { agent: string; options?: SessionOptions }
+): Promise<ChatSelectionOutcome> {
+  const activeProvider = chat.provider ?? bot.agent
+  if (selection.agent !== activeProvider) {
+    return (await stageChatSelection(bot, chat, selection)) ? 'staged' : 'failed'
+  }
+  const options = selection.options
+  if (!options || Object.keys(options).length === 0) {
+    return 'unchanged'
+  }
+  const keys = Object.keys(options)
+  if (keys.length === 1 && keys[0] === 'model' && options.model === chat.model) {
+    return 'unchanged'
+  }
+  return (await applyChatOptions(bot, chat, options)) ? 'options' : 'failed'
 }
 
 /** Stage a chat's next-send agent (with the options picked alongside it), as the composer's
- *  harness switch does. A pick naming the chat's own agent stages nothing: the composer clears
- *  the stage for that case, and a model-only change is the live session surface's own path. */
+ *  harness switch does. Only a pick naming another agent can stage: the host clears the stage
+ *  for the chat's own agent, whose picks go through the session options path instead. */
 export async function stageChatSelection(
   bot: Bot,
   chat: BotChatTreeChat,
