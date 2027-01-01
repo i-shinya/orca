@@ -35850,6 +35850,7 @@
       "chatsSummary": "{{count}} chats ({{custom}} custom)",
       "appliesOnNextSend": "On next send",
       "chatChangeFailed": "That change could not be saved. The host did not accept it.",
+      "resetNeedsBotModel": "The bot default has no model to reset this chat to.",
       "applyFailed": "{{count}} chats could not be changed."
     }
   },
