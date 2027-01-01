@@ -11,10 +11,7 @@ import {
   createStructuredAgentSessionOperationId,
   structuredAgentSessionPayloadFingerprint
 } from '#shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
-import type {
-  AgentSessionMutationResult,
-  AgentSessionOptionResult
-} from '#shared/agent-session/agent-session-wire'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { updateBot } from '@/lib/bot-catalog'
 import { botTarget } from '@/lib/bot-hosts'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
@@ -68,21 +65,23 @@ async function setChatOption(
 ): Promise<boolean> {
   const fields = { key, value }
   try {
-    const result = await callStructuredAgentSession<
-      AgentSessionMutationResult<AgentSessionOptionResult>
-    >(botTarget(bot), 'agentSession.setOption', {
-      envelope: {
-        sessionId,
-        clientOperationId: createStructuredAgentSessionOperationId(createBrowserUuid),
-        expectedRuntimeFence: null,
-        payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-          method: 'agentSession.setOption',
+    const result = await callStructuredAgentSession<RpcResultByMethod['agentSession.setOption']>(
+      botTarget(bot),
+      'agentSession.setOption',
+      {
+        envelope: {
           sessionId,
-          fields
-        })
-      },
-      ...fields
-    })
+          clientOperationId: createStructuredAgentSessionOperationId(createBrowserUuid),
+          expectedRuntimeFence: null,
+          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+            method: 'agentSession.setOption',
+            sessionId,
+            fields
+          })
+        },
+        ...fields
+      }
+    )
     return result.ok
   } catch {
     return false

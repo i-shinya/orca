@@ -12,6 +12,7 @@ import { parseOrcaSessionAddress } from '#shared/agent-session/identity/orca-ses
 import { callerChat } from '../automations/automation-caller-chat'
 import { readInjectedAgentSessionId } from '#shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { OrcaChatDeleteResult } from '#shared/agent-session/chat-deletion/orca-chat-delete'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 
 // The shared module keeps its refusal union private; the delete result's reason is the same union.
 type OrcaChatDeleteRefusal = Extract<OrcaChatDeleteResult, { outcome: 'refused' }>['reason']
@@ -60,7 +61,7 @@ export const CHAT_HANDLERS: Record<string, CommandHandler> = {
       )
     }
     const result = await client
-      .call<OrcaChatDeleteResult>('agentSession.delete', {
+      .call<RpcResultByMethod['agentSession.delete']>('agentSession.delete', {
         sessionId,
         // Names this chat so the host can check, against its own records, that the caller
         // is a real bot session; the claim alone proves nothing.
@@ -101,7 +102,7 @@ function explainDeleteRefusal(error: unknown): unknown {
   // The host answers with bare wire codes, and a refusal's code may ride in the message slot
   // rather than the code slot, so read both — the same reading agent-conversations gives its refusals.
   if (
-    error.code === 'method_not_found' ||
+    isMethodMissing(error, HOSTS_BEFORE.v1_4_315) ||
     [error.code, error.message].includes('structured_agent_session_unsupported')
   ) {
     return new RuntimeClientError(
