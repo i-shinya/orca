@@ -6,7 +6,7 @@ import {
 } from './structured-agent-session-idle-compaction'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
-import { idleCompactMinTokensForWorkspace } from '../../../../shared/bots/core/bot-idle-compact-min-tokens'
+import { idleCompactMinTokensForWorkspace } from '#shared/bots/core/bot-idle-compact-min-tokens'
 
 const NOW = 1_767_000_000_000
 const ONE_HOUR_MS = 60 * 60_000
@@ -73,6 +73,7 @@ function setupRig(
     queuedMessages: { list: async () => [] },
     readWork: async () => null
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture sets only the deps, sessions and conversation members the idle compaction loop reads; the rest of the context is inert here.
   const context = {
     deps: {
       store: {
@@ -99,6 +100,7 @@ function setupRig(
 
   let subscriber: Subscriber | undefined
   const conversationCommand = vi.fn(async () => ({ ok: true, value: { state: 'completed' } }))
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture sets only subscribeTurnCompletions, conversationCommand and releaseIdleSession, the host members the loop calls; the rest of the host is inert here.
   const host = {
     subscribeTurnCompletions: (sub: Subscriber) => {
       subscriber = sub

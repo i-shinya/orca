@@ -36,6 +36,7 @@ describe('bots.update idleCompactMinTokens', () => {
   })
 
   it('saves the floor, and null clears it back to unset', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture sets only the fields applyBotUpdates reads; the rest of Bot is inert here.
     const bot = { idleCompactMinTokens: 100_000, members: [] } as unknown as Bot
     expect(applyBotUpdates(bot, {}).idleCompactMinTokens).toBe(100_000)
     expect(applyBotUpdates(bot, { idleCompactMinTokens: 150_000 }).idleCompactMinTokens).toBe(
