@@ -6,15 +6,15 @@ import { setNativeChatComposerTargetSelection } from '@/store/native-chat/drafts
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { setStructuredSessionStagedTarget } from '@/components/native-chat/session/options/structured/native-chat-harness-switch-rpc'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
-import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { createNonSecureContextUuid as createBrowserUuid } from '#shared/identifiers/non-secure-context-uuid'
 import {
   createStructuredAgentSessionOperationId,
   structuredAgentSessionPayloadFingerprint
-} from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+} from '#shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type {
   AgentSessionMutationResult,
   AgentSessionOptionResult
-} from '../../../../../shared/agent-session/agent-session-wire'
+} from '#shared/agent-session/agent-session-wire'
 import { updateBot } from '@/lib/bot-catalog'
 import { botTarget } from '@/lib/bot-hosts'
 import { isAgentSessionProviderSwitchReleased } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
