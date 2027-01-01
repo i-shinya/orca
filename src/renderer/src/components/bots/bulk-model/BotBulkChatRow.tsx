@@ -1,7 +1,7 @@
 // One chat row in the bulk bot model settings dialog: any chat's picker can be changed —
 // another agent stages a next-send switch, the chat's own agent writes its picks as session
 // options at once, and the row shows what it applied until the chat tree catches up.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   BotAgentLaunchPicker,
   type BotAgentSetup
@@ -46,20 +46,18 @@ export function ChatBulkRow({
     : { agent: bot.agent, launch: bot.launch }
 
   // What this row last applied, shown until the chat tree read names the same agent/model.
+  // Derived rather than cleared in an effect: once the tree matches, the applied pick is
+  // simply the tree value, so there is nothing left to override it with.
   const [applied, setApplied] = useState<{ setup: BotAgentSetup; staged: boolean } | null>(null)
-  useEffect(() => {
-    if (
-      applied &&
-      applied.setup.agent === providerAgent &&
-      applied.setup.launch?.model === chat.model
-    ) {
-      setApplied(null)
-    }
-  }, [applied, providerAgent, chat.model])
+  const appliedLive =
+    applied &&
+    !(applied.setup.agent === providerAgent && applied.setup.launch?.model === chat.model)
+      ? applied
+      : null
 
-  const value = applied?.setup ?? treeValue
-  const shownCustom = applied
-    ? applied.setup.agent !== bot.agent || applied.setup.launch?.model !== bot.launch?.model
+  const value = appliedLive?.setup ?? treeValue
+  const shownCustom = appliedLive
+    ? appliedLive.setup.agent !== bot.agent || appliedLive.setup.launch?.model !== bot.launch?.model
     : custom
 
   const report = (outcome: 'staged' | 'options' | 'unchanged' | 'failed', setup: BotAgentSetup) => {
@@ -127,7 +125,7 @@ export function ChatBulkRow({
             {t('bots.bulkModel.thisChatOnly', 'This chat only')}
           </Badge>
         ) : null}
-        {applied?.staged ? (
+        {appliedLive?.staged ? (
           <Badge variant="outline" className="shrink-0">
             {t('bots.bulkModel.appliesOnNextSend', 'On next send')}
           </Badge>
