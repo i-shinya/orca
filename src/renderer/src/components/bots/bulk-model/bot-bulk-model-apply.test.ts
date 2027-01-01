@@ -32,6 +32,7 @@ vi.mock(
 import { applyChatSelection, chatIsCustom } from './bot-bulk-model-actions'
 
 function bot(partial: Partial<Bot>): Bot {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture sets only the fields the code under test reads; the rest of Bot is inert here.
   return {
     id: 'bot',
     name: 'Bot',
@@ -39,7 +40,6 @@ function bot(partial: Partial<Bot>): Bot {
     hostId: 'local',
     launch: { model: 'bot-model' },
     ...partial
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture sets only the fields the code under test reads; the rest of Bot is inert here.
   } as Bot
 }
 
