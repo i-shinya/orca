@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { createStructuredAgentSessionOperationId } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { agentSessionAccountHomesEqual } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { IDLE_COMPACT_DEFAULT_MIN_TOKENS } from '../../../../shared/bots/core/bot-idle-compact-min-tokens'
+import { IDLE_COMPACT_DEFAULT_MIN_TOKENS } from '#shared/bots/core/bot-idle-compact-min-tokens'
 
 const ONE_HOUR_MS = 60 * 60_000
 // A timer that wakes late (after sleep) must still leave time to resume a stopped agent.
