@@ -2,8 +2,6 @@
 // BOT_ORCA_CLI itself lives with the session-place resolution in bot-orca-cli-command (upstream).
 export { BOT_ORCA_CLI } from './turns/bot-orca-cli-command'
 
-import { BOT_ORCA_CLI } from './turns/bot-orca-cli-command'
-
 // Bounded to the notes: a checkout left under memory/ made a recursive grep crawl for an hour.
 // Windows resolves `find` to find.exe, so grep prunes there instead.
 export const BOT_MEMORY_SEARCH =
@@ -13,5 +11,3 @@ export const BOT_MEMORY_SEARCH =
 
 export const botCliAlias = (cli: string): string =>
   cli === 'orca' ? '' : `Run Orca CLI commands as \`${cli}\` (written \`orca\` below).`
-
-export const BOT_CLI_ALIAS = botCliAlias(BOT_ORCA_CLI)
