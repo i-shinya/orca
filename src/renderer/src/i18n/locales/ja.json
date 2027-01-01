@@ -36539,6 +36539,7 @@
       "chatsSummary": "チャット {{count}}件（上書き {{custom}}件）",
       "appliesOnNextSend": "次回送信で適用",
       "chatChangeFailed": "変更を保存できませんでした。ホストが受け付けませんでした。",
+      "resetNeedsBotModel": "Bot既定にモデルが設定されていないため、このチャットを既定に戻せません。",
       "applyFailed": "{{count}}件のチャットを変更できませんでした。"
     }
   },
