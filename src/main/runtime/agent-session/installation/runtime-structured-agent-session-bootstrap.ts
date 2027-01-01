@@ -18,6 +18,7 @@ import {
 } from '../lifecycle/structured-agent-session-mobile-attention'
 import { createStructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { botOwnerOf, indexWorkspaceBots } from '../../../bots/workspaces/bot-workspace-place'
+import { idleCompactMinTokensForWorkspace } from '../../../../shared/bots/core/bot-idle-compact-min-tokens'
 import { maybeAutoRenameWorkspaceOnFirstStructuredTurn } from '../../../agent-hooks/first-work/first-work-structured-session-rename'
 import { firstWorkRenameDeps } from '../../../agent-hooks/first-work/first-work-rename-runtime'
 import { createStructuredChatNamingHandler } from '../../../native-chat/structured-chat-naming'
@@ -176,7 +177,10 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         onTick: context.onIdleSweepTick
       },
       idleCompaction: {
-        enabled: () => context.requireStore().getSettings().nativeChatIdleCompaction !== false
+        enabled: () => context.requireStore().getSettings().nativeChatIdleCompaction !== false,
+        // Home-folder match only, never botOwnerOf: a bot's workers keep the default floor.
+        minTokens: (workspaceId) =>
+          idleCompactMinTokensForWorkspace(context.requireStore().getBots(), workspaceId)
       },
       nativeChatVisuals: {
         isEnabled: () => context.requireStore().getSettings().nativeChatInlineVisuals !== false

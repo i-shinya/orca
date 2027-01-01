@@ -53,7 +53,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'set'],
     summary: 'Set an existing bot’s default agent, model or reasoning effort, or how it works',
     usage:
-      'orca bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>] [--json]\n  orca bot set [--bot <name>] [--code-work self|workers|default] [--questions chat|needs-you|default] [--json]\n  orca bot set --all-bots [--code-work self|workers] [--questions chat|needs-you] [--json]',
+      'orca bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>] [--json]\n  orca bot set [--bot <name>] [--code-work self|workers|default] [--questions chat|needs-you|default] [--json]\n  orca bot set [--bot <name>] [--idle-compact-min-tokens <tokens|default>] [--json]\n  orca bot set --all-bots [--code-work self|workers] [--questions chat|needs-you] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'bot',
@@ -62,6 +62,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'effort',
       'code-work',
       'questions',
+      'idle-compact-min-tokens',
       'all-bots'
     ],
     booleanFlags: ['all-bots'],
@@ -70,7 +71,8 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'Pass --agent, --model, --effort, or a combination. A choice you leave out keeps its current value unless --agent switches to another agent (which clears the old agent’s model and options) or --model switches to a model that does not support the saved effort (which clears that effort).',
       'Pass --model default to reset the saved model and options back to defaults (applying any --effort passed in the same call), or --effort default to clear only the saved effort.',
       'The bot’s host validates the target agent, model, and effort before saving. Use `orca agent models --agent <agent>` to list valid model IDs.',
-      'Changes the bot’s default agent, model, or reasoning effort for future chats and automations. On hosts that sync bot settings to open chats, chats using the bot’s defaults also switch on their next turn.'
+      'Changes the bot’s default agent, model, or reasoning effort for future chats and automations. On hosts that sync bot settings to open chats, chats using the bot’s defaults also switch on their next turn.',
+      '--idle-compact-min-tokens sets the context size at which the bot’s home chats are compacted after about an hour idle (a positive integer), or default to clear it back to 200,000. It applies only to chats in the bot’s home folder, never to chats in worktrees the bot spawned.'
     ]
   },
   {

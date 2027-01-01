@@ -237,7 +237,11 @@ export type StructuredAgentSessionHostDeps = {
   readDetachedJobs?: (agentPid: number) => Promise<ProviderDetachedJobs>
   idleSweep?: Pick<StructuredAgentSessionIdleSweepDeps, 'intervalMs' | 'idleMs' | 'onTick'>
   /** Read when a turn ends and again before compacting, so a settings change applies at once. */
-  idleCompaction?: { enabled: () => boolean }
+  idleCompaction?: {
+    enabled: () => boolean
+    /** The token floor for a chat in this workspace; absent keeps the default 200,000. */
+    minTokens?: (workspaceId: string) => number | undefined
+  }
   usageLimitAutoContinue?: usageLimitAccounts.UsageLimitAccountSwitching & {
     isEnabled: (provider?: string) => boolean
     isAccountSwitchingEnabled?: () => boolean

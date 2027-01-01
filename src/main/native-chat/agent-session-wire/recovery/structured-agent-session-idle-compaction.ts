@@ -1,5 +1,6 @@
 // Compact a long idle chat before its prompt cache expires, as Claude Code does in a terminal:
-// one-hour caches only, from 200k tokens, at 90% of the cache's life.
+// one-hour caches only, from a token floor (200k by default; a bot's home chats may lower it),
+// at 90% of the cache's life.
 
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
@@ -13,6 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { createStructuredAgentSessionOperationId } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { agentSessionAccountHomesEqual } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { IDLE_COMPACT_DEFAULT_MIN_TOKENS } from '../../../../shared/bots/core/bot-idle-compact-min-tokens'
 
 const ONE_HOUR_MS = 60 * 60_000
 // A timer that wakes late (after sleep) must still leave time to resume a stopped agent.
@@ -27,9 +29,10 @@ export type AgentSessionPromptCacheClock = {
 }
 
 export function idleCompactionDue(
-  clock: AgentSessionPromptCacheClock | null
+  clock: AgentSessionPromptCacheClock | null,
+  minTokens: number = IDLE_COMPACT_DEFAULT_MIN_TOKENS
 ): { dueAt: number; expiresAt: number } | null {
-  if (!clock || clock.ttlMs !== ONE_HOUR_MS || clock.contextTokens < 200_000) {
+  if (!clock || clock.ttlMs !== ONE_HOUR_MS || clock.contextTokens < minTokens) {
     return null
   }
   return {
@@ -147,8 +150,14 @@ export function startStructuredAgentSessionIdleCompaction(
   }
 
   const arm = (sessionId: string, turnId: string) => {
+    // Resolved at arm time from the chat's own workspace: a bot's home folder takes its bot's
+    // floor, everything else (its workers' worktrees included) keeps the default.
+    const record = ctx().deps.store.getRecord(sessionId)
     const due = enabled()
-      ? idleCompactionDue(ctx().deps.adapter.promptCacheClock?.(sessionId) ?? null)
+      ? idleCompactionDue(
+          ctx().deps.adapter.promptCacheClock?.(sessionId) ?? null,
+          record ? ctx().deps.idleCompaction?.minTokens?.(record.location.workspaceId) : undefined
+        )
       : null
     if (!due || tooLate(due.expiresAt)) {
       return
