@@ -1,5 +1,7 @@
-// One chat row in the bulk bot model settings dialog: a follow-default chat shows its bot's
-// agent/model disabled; a custom chat's picks stage for its next send.
+// One chat row in the bulk bot model settings dialog: any chat's picker can be changed —
+// another agent stages a next-send switch, the chat's own agent writes its picks as session
+// options at once, and the row shows what it applied until the chat tree catches up.
+import { useEffect, useState } from 'react'
 import {
   BotAgentLaunchPicker,
   type BotAgentSetup
@@ -9,10 +11,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useTranslate } from '@/i18n/use-translate'
+import { toast } from 'sonner'
 import { isBotAgent, type Bot } from '../../../../../shared/bot-types'
 import type { BotChatTreeChat } from '../../../../../shared/bots/chat-tree/bot-chat-tree'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
-import { chatIsCustom, launchToOptions, stageChatSelection } from './bot-bulk-model-actions'
+import { applyChatSelection, chatIsCustom, launchToOptions } from './bot-bulk-model-actions'
 
 export function ChatBulkRow({
   bot,
@@ -35,26 +38,76 @@ export function ChatBulkRow({
     chat.provider !== undefined && isBotAgent(chat.provider) ? chat.provider : bot.agent
   const menu = useBotAgentMenu(bot.hostId, true, providerAgent)
   const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
-  const value: BotAgentSetup = custom
+  const treeValue: BotAgentSetup = custom
     ? {
         agent: providerAgent,
         launch: chat.model ? { model: chat.model } : undefined
       }
     : { agent: bot.agent, launch: bot.launch }
 
+  // What this row last applied, shown until the chat tree read names the same agent/model.
+  const [applied, setApplied] = useState<{ setup: BotAgentSetup; staged: boolean } | null>(null)
+  useEffect(() => {
+    if (
+      applied &&
+      applied.setup.agent === providerAgent &&
+      applied.setup.launch?.model === chat.model
+    ) {
+      setApplied(null)
+    }
+  }, [applied, providerAgent, chat.model])
+
+  const value = applied?.setup ?? treeValue
+  const shownCustom = applied
+    ? applied.setup.agent !== bot.agent || applied.setup.launch?.model !== bot.launch?.model
+    : custom
+
+  const report = (outcome: 'staged' | 'options' | 'unchanged' | 'failed', setup: BotAgentSetup) => {
+    if (outcome === 'failed') {
+      toast.error(
+        t(
+          'bots.bulkModel.chatChangeFailed',
+          'That change could not be saved. The host did not accept it.'
+        )
+      )
+      return
+    }
+    if (outcome === 'staged' || outcome === 'options') {
+      setApplied({ setup, staged: outcome === 'staged' })
+    }
+    onChanged()
+  }
+
   const applySetup = async (setup: BotAgentSetup) => {
-    await stageChatSelection(bot, chat, {
+    const outcome = await applyChatSelection(bot, chat, {
       agent: setup.agent,
       options: launchToOptions(setup.launch)
     })
-    onChanged()
+    report(outcome, setup)
   }
   const resetToBotDefault = async () => {
-    await stageChatSelection(bot, chat, {
+    const setup: BotAgentSetup = { agent: bot.agent, launch: bot.launch }
+    // A model-only custom chat returns to the default by writing the bot's picks; a bot with
+    // no model of its own has nothing to write over the chat's model, so say so instead of
+    // silently keeping it.
+    if (
+      providerAgent === bot.agent &&
+      chat.model !== undefined &&
+      bot.launch?.model === undefined
+    ) {
+      toast.error(
+        t(
+          'bots.bulkModel.chatChangeFailed',
+          'That change could not be saved. The host did not accept it.'
+        )
+      )
+      return
+    }
+    const outcome = await applyChatSelection(bot, chat, {
       agent: bot.agent,
       options: launchToOptions(bot.launch)
     })
-    onChanged()
+    report(outcome, setup)
   }
 
   return (
@@ -69,9 +122,14 @@ export function ChatBulkRow({
       </span>
       <span className="flex w-44 shrink-0 items-center gap-1.5 truncate text-[13px] text-muted-foreground">
         <span className="truncate">{chat.title}</span>
-        {custom ? (
+        {shownCustom ? (
           <Badge variant="secondary" className="shrink-0">
             {t('bots.bulkModel.thisChatOnly', 'This chat only')}
+          </Badge>
+        ) : null}
+        {applied?.staged ? (
+          <Badge variant="outline" className="shrink-0">
+            {t('bots.bulkModel.appliesOnNextSend', 'On next send')}
           </Badge>
         ) : null}
       </span>
@@ -83,12 +141,12 @@ export function ChatBulkRow({
           worktreeId={worktreeId}
           withPermission={false}
           variant="switcher"
-          disabled={disabled || !custom}
+          disabled={disabled}
           onChange={(setup) => void applySetup(setup)}
         />
       </div>
       <span className="flex w-44 shrink-0 items-center justify-end gap-2 text-xs text-muted-foreground">
-        {custom ? (
+        {shownCustom ? (
           <Button
             type="button"
             variant="outline"

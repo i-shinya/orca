@@ -36456,7 +36456,10 @@
       "selectAll": "Select all",
       "apply": "Apply to selected ({{count}})",
       "hostUnsupported": "Not supported on this host",
-      "chatsSummary": "{{count}} chats ({{custom}} custom)"
+      "chatsSummary": "{{count}} chats ({{custom}} custom)",
+      "appliesOnNextSend": "On next send",
+      "chatChangeFailed": "That change could not be saved. The host did not accept it.",
+      "applyFailed": "{{count}} chats could not be changed."
     }
   },
   "plugins": {

@@ -1,5 +1,6 @@
 // Bulk bot model settings: every bot's default agent/model and each chat's own picks, in one
-// list. Bot rows save through bots.update; chat rows stage a target selection for their next send.
+// list. Bot rows save through bots.update; chat rows stage an agent switch for their next
+// send or write same-agent picks as session options at once.
 import React, { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import {
@@ -20,6 +21,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
+import { toast } from 'sonner'
 import { botHostHas, useBotHostHas } from '@/lib/bot-host-status'
 import { botRefKey } from '@/lib/bot-hosts'
 import { BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
@@ -42,18 +44,19 @@ import {
 } from './bot-bulk-model-selection'
 import { ChatBulkRow } from './BotBulkChatRow'
 import {
+  applyChatSelection,
   bulkModelChatsOf,
   chatIsCustom,
   launchToOptions,
   saveBotSetup,
-  stageChatSelection,
   type ConfirmAgentSwitch
 } from './bot-bulk-model-actions'
 
 type ChatsByBot = Record<string, BotChatTreeChat[]>
 type ExpandedMap = Record<string, boolean>
 
-// Module level so the try/finally stays out of the component (React Compiler).
+// Module level so the try/finally stays out of the component (React Compiler). Returns how
+// many checked chats the host refused, so the caller can say so instead of applying silently.
 async function runBulkApply(args: {
   bots: readonly Bot[]
   chatsByBot: ChatsByBot
@@ -61,8 +64,9 @@ async function runBulkApply(args: {
   setup: BotAgentSetup
   confirmAgentSwitch: ConfirmAgentSwitch
   onDone: () => void
-}): Promise<void> {
+}): Promise<number> {
   const { bots, chatsByBot, targets, setup, confirmAgentSwitch } = args
+  let failed = 0
   try {
     for (const botKey of targets.bots) {
       const bot = bots.find((entry) => botRefKey(entry) === botKey)
@@ -82,8 +86,12 @@ async function runBulkApply(args: {
       if (targetedBots.has(target.botKey) && !chatIsCustom(bot, chat)) {
         continue
       }
-      await stageChatSelection(bot, chat, { agent: setup.agent, options })
+      const outcome = await applyChatSelection(bot, chat, { agent: setup.agent, options })
+      if (outcome === 'failed') {
+        failed += 1
+      }
     }
+    return failed
   } finally {
     args.onDone()
   }
@@ -107,6 +115,10 @@ export function BotBulkModelSettingsDialog({
   )
   const [bulkSetup, setBulkSetup] = useState<BotAgentSetup | undefined>(undefined)
   const [applying, setApplying] = useState(false)
+  // Bumped after a bulk apply so every group re-reads its chat tree: rows that follow a
+  // changed bot default (or a chat pick the host stored) show the new values while the
+  // dialog stays open, instead of the values from when it opened.
+  const [refreshEpoch, setRefreshEpoch] = useState(0)
 
   if (!open) {
     return null
@@ -141,7 +153,7 @@ export function BotBulkModelSettingsDialog({
       launch: menuBot.launch
     }
     setApplying(true)
-    await runBulkApply({
+    const failed = await runBulkApply({
       bots,
       chatsByBot,
       targets: applyTargets,
@@ -149,6 +161,12 @@ export function BotBulkModelSettingsDialog({
       confirmAgentSwitch,
       onDone: () => setApplying(false)
     })
+    setRefreshEpoch((epoch) => epoch + 1)
+    if (failed > 0) {
+      toast.error(
+        t('bots.bulkModel.applyFailed', '{{count}} chats could not be changed.', { count: failed })
+      )
+    }
   }
 
   return (
@@ -211,6 +229,7 @@ export function BotBulkModelSettingsDialog({
                     setSelection((current) => withChatChecked(current, group, chatId, checked))
                   }
                   onRegisterChats={registerChats}
+                  refreshEpoch={refreshEpoch}
                 />
               )
             })
@@ -279,7 +298,8 @@ function BotBulkGroup({
   onToggleExpanded,
   onBotChecked,
   onChatChecked,
-  onRegisterChats
+  onRegisterChats,
+  refreshEpoch
 }: {
   bot: Bot
   selection: ReturnType<typeof emptyBulkModelSelection>
@@ -288,10 +308,21 @@ function BotBulkGroup({
   onBotChecked: (group: BulkModelGroup, checked: boolean) => void
   onChatChecked: (group: BulkModelGroup, chatId: string, checked: boolean) => void
   onRegisterChats: (botKey: string, chats: BotChatTreeChat[]) => void
+  refreshEpoch: number
 }): React.JSX.Element {
   const t = useTranslate()
   const capable = useBotHostHas(bot.hostId, BOTS_BULK_MODEL_SETTINGS_RUNTIME_CAPABILITY)
   const tree = useBotChatTree(bot)
+  const retryRef = useRef(tree.retry)
+  useEffect(() => {
+    retryRef.current = tree.retry
+  })
+  // A bulk apply (or another group's bot save) can change what this tree should show.
+  useEffect(() => {
+    if (refreshEpoch > 0) {
+      retryRef.current()
+    }
+  }, [refreshEpoch])
   const chats = bulkModelChatsOf(tree.chats)
   const botKey = botRefKey(bot)
   const group: BulkModelGroup = { botKey, chatIds: chats.map((chat) => chat.chatId) }
@@ -354,7 +385,9 @@ function BotBulkGroup({
             withPermission={false}
             variant="switcher"
             disabled={!capable}
-            onChange={(setup) => void saveBotSetup(bot, setup, confirmAgentSwitch)}
+            onChange={(setup) =>
+              void saveBotSetup(bot, setup, confirmAgentSwitch).then(() => tree.retry())
+            }
           />
         </div>
         <span className="w-44 shrink-0 text-right text-xs text-muted-foreground">

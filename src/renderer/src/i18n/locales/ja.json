@@ -36536,7 +36536,10 @@
       "selectAll": "すべて選択",
       "apply": "選択した項目に適用（{{count}}件）",
       "hostUnsupported": "このホストでは未対応です",
-      "chatsSummary": "チャット {{count}}件（上書き {{custom}}件）"
+      "chatsSummary": "チャット {{count}}件（上書き {{custom}}件）",
+      "appliesOnNextSend": "次回送信で適用",
+      "chatChangeFailed": "変更を保存できませんでした。ホストが受け付けませんでした。",
+      "applyFailed": "{{count}}件のチャットを変更できませんでした。"
     }
   },
   "speechModelUpdate": {
