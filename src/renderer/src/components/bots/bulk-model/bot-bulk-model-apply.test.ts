@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Bot } from '../../../../../shared/bot-types'
-import type { BotChatTreeChat } from '../../../../../shared/bots/chat-tree/bot-chat-tree'
+import type { Bot } from '#shared/bot-types'
+import type { BotChatTreeChat } from '#shared/bots/chat-tree/bot-chat-tree'
 
 const callSession = vi.fn()
 const setStagedTarget = vi.fn()
@@ -23,8 +23,10 @@ vi.mock('@/store/native-chat/drafts/native-chat-draft-scope', () => ({
 vi.mock('@/lib/bot-catalog', () => ({ updateBot: vi.fn() }))
 vi.mock('@/lib/bot-hosts', () => ({ botTarget: (bot: Bot) => ({ hostId: bot.hostId }) }))
 vi.mock(
-  '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release',
-  () => ({ isAgentSessionProviderSwitchReleased: () => true })
+  '#shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release',
+  () => ({
+    isAgentSessionProviderSwitchReleased: () => true
+  })
 )
 
 import { applyChatSelection, chatIsCustom } from './bot-bulk-model-actions'
@@ -37,6 +39,7 @@ function bot(partial: Partial<Bot>): Bot {
     hostId: 'local',
     launch: { model: 'bot-model' },
     ...partial
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: fixture sets only the fields the code under test reads; the rest of Bot is inert here.
   } as Bot
 }
 
@@ -61,6 +64,7 @@ function chat(partial: Partial<BotChatTreeChat>): BotChatTreeChat {
 /** The setOption calls made, as [sessionId, key, value] triples. */
 function optionWrites(): [string, string, string][] {
   return callSession.mock.calls.map((call) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: calls come from our own callStructuredAgentSession stub, which is always invoked with this params shape.
     const params = call[2] as { envelope: { sessionId: string }; key: string; value: string }
     return [params.envelope.sessionId, params.key, params.value]
   })
